@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.16.16 — 2026-11-22
+
+### Fixed
+
+- **Workspace Node discovery after a migration.** `build-report.cmd` and `snapshot.cmd`
+  no longer pin `C:\Program Files\nodejs\node.exe`: they try `DSH_NODE`, then `node` on
+  `PATH`, then the standard Program Files/LocalAppData locations. This restores automatic
+  `_versions` snapshots when Node lives in the DSH runtime (or another user profile).
+  A missing Node still lets `build-report` produce PDF/DOCX, but now prints a hint to set
+  `DSH_NODE`; `snapshot.cmd` fails with the same hint. `tools/README.md` documents the order.
+
 ## 1.16.15 — 2026-11-19
 
 ### Added

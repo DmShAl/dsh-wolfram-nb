@@ -30,8 +30,14 @@ if not exist "%PY%" (
 )
 
 rem Node runs the snapshot helper; it is optional - without Node the build still succeeds.
-set "NODE=C:\Program Files\nodejs\node.exe"
-if defined DSH_NODE set "NODE=%DSH_NODE%"
+rem Resolve: DSH_NODE, then PATH, then the usual install locations. Do not pin a
+rem machine-specific Program Files path: after a migration Node may live elsewhere.
+set "NODE="
+if defined DSH_NODE if exist "%DSH_NODE%" set "NODE=%DSH_NODE%"
+if not defined NODE for /f "delims=" %%I in ('where node 2^>nul') do if not defined NODE set "NODE=%%I"
+if not defined NODE if exist "%ProgramFiles%\nodejs\node.exe" set "NODE=%ProgramFiles%\nodejs\node.exe"
+if not defined NODE if exist "%ProgramFiles(x86)%\nodejs\node.exe" set "NODE=%ProgramFiles(x86)%\nodejs\node.exe"
+if not defined NODE if exist "%LOCALAPPDATA%\Programs\nodejs\node.exe" set "NODE=%LOCALAPPDATA%\Programs\nodejs\node.exe"
 
 set "GUARD="
 set "FILES="
@@ -102,8 +108,9 @@ if defined NO_SNAPSHOT (
     echo [build-report] snapshot skipped: --no-snapshot
     exit /b 0
 )
-if not exist "%NODE%" (
-    echo [build-report] warning: node not found at %NODE%; no _versions\ snapshot
+if not defined NODE (
+    echo [build-report] warning: node not found in DSH_NODE, PATH or standard install locations; no _versions\ snapshot
+    echo [build-report] hint: set DSH_NODE to an absolute node.exe path
     exit /b 0
 )
 if defined SNAP_KEEP set "KEEPARG=--keep %SNAP_KEEP%"

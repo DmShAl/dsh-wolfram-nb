@@ -12,12 +12,17 @@ rem use this wrapper to keep a version before editing code.wl/report.md.
 setlocal EnableExtensions
 set "TOOLS=%~dp0"
 
-rem Node is pinned by absolute path, like Python; DSH_NODE overrides it.
-set "NODE=C:\Program Files\nodejs\node.exe"
-if defined DSH_NODE set "NODE=%DSH_NODE%"
-if not exist "%NODE%" (
-  echo [snapshot] Node not found: %NODE%
-  echo Install Node.js or set DSH_NODE to an absolute node.exe path.
+rem Node resolves from DSH_NODE, then PATH, then the usual install locations.
+rem No machine-specific Program Files path is pinned: after a migration Node may live elsewhere.
+set "NODE="
+if defined DSH_NODE if exist "%DSH_NODE%" set "NODE=%DSH_NODE%"
+if not defined NODE for /f "delims=" %%I in ('where node 2^>nul') do if not defined NODE set "NODE=%%I"
+if not defined NODE if exist "%ProgramFiles%\nodejs\node.exe" set "NODE=%ProgramFiles%\nodejs\node.exe"
+if not defined NODE if exist "%ProgramFiles(x86)%\nodejs\node.exe" set "NODE=%ProgramFiles(x86)%\nodejs\node.exe"
+if not defined NODE if exist "%LOCALAPPDATA%\Programs\nodejs\node.exe" set "NODE=%LOCALAPPDATA%\Programs\nodejs\node.exe"
+if not defined NODE (
+  echo [snapshot] Node not found in DSH_NODE, PATH or standard install locations.
+  echo Set DSH_NODE to an absolute node.exe path.
   exit /b 1
 )
 if not exist "%TOOLS%version-snapshot.mjs" (
