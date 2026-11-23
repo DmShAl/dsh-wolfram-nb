@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.16.18 — 2026-11-23
+
+### Changed
+
+- **Scaffold output and workspace README point to `tools\new-task.cmd`**, and the
+  installed `InitMath`/task flow uses the DSH runtime Node by default. `new-task.cmd`
+  is now shipped in `workspace/tools`.
+
 ## 1.16.17 — 2026-11-23
 
 ### Changed

@@ -26,7 +26,7 @@
 | Каталог | Назначение |
 |---|---|
 | `tasks\` | (опционально) хаб задач: `tasks\<задача>\` — `TASK.md`, `code.wl`, `report.md`, `_data\`, `_work\`, `_plots\` |
-| `tools\` | скрипты: `new-task.mjs`, `build-report.cmd`, `pdfcheck.cmd`, `check-report.cmd`, `extract-md.cmd`, `python.cmd`, шаблоны (см. `tools\README.md`) |
+| `tools\` | скрипты: `new-task.cmd`, `build-report.cmd`, `pdfcheck.cmd`, `check-report.cmd`, `extract-md.cmd`, `python.cmd`, шаблоны (см. `tools\README.md`) |
 | `data\` | общие входные данные |
 | `wolfram-plots\` | сессионные графики (в git не коммитятся) |
 | `wolfram-notebooks\` | `.nb`, только при `exportNotebook: true` |

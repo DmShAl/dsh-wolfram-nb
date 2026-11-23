@@ -421,7 +421,7 @@ function main(argv) {
     console.log('')
     for (const line of formatEnvironment(checkEnvironment())) console.log(line)
     console.log('')
-    console.log('next: node tools/new-task.mjs <task-name>')
+    console.log('next: tools/new-task.cmd <task-name>')
     return 0
   } catch (error) {
     console.error(`[init-math] ${error.message}`)

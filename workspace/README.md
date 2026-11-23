@@ -18,7 +18,7 @@ robocopy D:\Projects\LLM\Hardness\dsh-wolfram-nb\workspace D:\Projects\MyTask /E
 |---|---|
 | `AGENTS.md` | инструкции сессии: правила расчёта, отчётов, памяти |
 | `NOTES.md` | журнал между сессиями (одна строка на задачу/этап) |
-| `tools\new-task.mjs` | каркас задачи: `TASK.md`, `code.wl`, `_plots/`, `_work/` |
+| `tools\new-task.cmd` | каркас задачи: `TASK.md`, `code.wl`, `_plots/`, `_work/` |
 | `tools\build-report.cmd` | Markdown/LaTeX → DOCX + PDF (`--check`, `--no-overwrite`, `--no-snapshot`); после успешной сборки — снимок в `_versions/` |
 | `tools\snapshot.cmd` | ручной снимок версии задачи в `_versions/<timestamp>/` |
 | `tools\check-report.cmd` | PDF+DOCX на месте → `pdfcheck` (страницы рендерятся в `_work/`) |
@@ -35,7 +35,7 @@ robocopy D:\Projects\LLM\Hardness\dsh-wolfram-nb\workspace D:\Projects\MyTask /E
 ## Быстрый старт
 
 ```powershell
-node tools\new-task.mjs my-task --title "Демо-задача"   # каркас: TASK.md, report.md, code.wl
+tools\new-task.cmd my-task --title "Демо-задача"   # каркас: TASK.md, report.md, code.wl
 # ... расчёт через инструменты wolfram_* ...
 # отчёт -> tools\build-report.cmd (после успеха — версия в _versions/, отключить: --no-snapshot)
 # проверка -> tools\check-report.cmd report.pdf
