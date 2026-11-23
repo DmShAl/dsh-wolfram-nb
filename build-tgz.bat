@@ -3,18 +3,27 @@ setlocal EnableExtensions
 cd /d "%~dp0"
 
 rem ---------------------------------------------------------------------------
-rem Target DSH installation.
+rem Resolve the DSH runtime. A DSH installed from the .exe has its own Node,
+rem pnpm and dsh.cmd; no system Node/npm is required.
 rem
-rem Desktop build on this machine lives in C:\Tools\DSH. For a Portable
-rem Harness point DSH_CLI at that installation's runtime\cli\bin\dsh.cmd:
+rem Overrides (all absolute paths):
+rem   DSH_RUNTIME       <install>\resources\runtime
+rem   DSH_NODE          node.exe
+rem   DSH_PNPM          pnpm.cjs
+rem   DSH_CLI           dsh.cmd
 rem
-rem   set "DSH_CLI=D:\Portable\DeepSeekHarness\runtime\cli\bin\dsh.cmd"
-rem
-rem If the portable copy keeps its own data (profiles, settings) outside
-rem %USERPROFILE%\.dsh, also set DSH_HOME before installing.
-rem
-rem DSH_PROFILE is the profile name under %DSH_HOME%\profiles.
+rem When DSH_RUNTIME is not set, it is derived from DSH_NODE_EXECUTABLE or
+rem DSH_INSTALL_DIR (both are exported by DSH), then from the usual desktop
+rem location C:\Tools\DSH\resources\runtime.
 rem ---------------------------------------------------------------------------
+set "DSH_RUNTIME="
+if defined DSH_RUNTIME if exist "%DSH_RUNTIME%\cli\bin\dsh.cmd" goto runtime_ready
+if defined DSH_NODE_EXECUTABLE for %%I in ("%DSH_NODE_EXECUTABLE%") do if exist "%%~dpIresources\runtime\cli\bin\dsh.cmd" set "DSH_RUNTIME=%%~dpIresources\runtime"
+if not defined DSH_RUNTIME if defined DSH_INSTALL_DIR for %%I in ("%DSH_INSTALL_DIR%\..\..\..\..\..") do if exist "%%~fI\runtime\cli\bin\dsh.cmd" set "DSH_RUNTIME=%%~fI\runtime"
+if not defined DSH_RUNTIME if exist "C:\Tools\DSH\resources\runtime\cli\bin\dsh.cmd" set "DSH_RUNTIME=C:\Tools\DSH\resources\runtime"
+:runtime_ready
+
+if not defined DSH_CLI if defined DSH_RUNTIME set "DSH_CLI=%DSH_RUNTIME%\cli\bin\dsh.cmd"
 if not defined DSH_CLI set "DSH_CLI=C:\Tools\DSH\resources\runtime\cli\bin\dsh.cmd"
 if not defined DSH_PROFILE set "DSH_PROFILE=desktop"
 
@@ -67,26 +76,42 @@ echo [build-tgz] installed. Restart DSH completely to load the new build.
 exit /b 0
 
 :build
-where node >nul 2>nul
-if errorlevel 1 (
-  echo [build-tgz] node not found in PATH.
+set "NODE="
+if defined DSH_NODE if exist "%DSH_NODE%" set "NODE=%DSH_NODE%"
+if not defined NODE if defined DSH_RUNTIME if exist "%DSH_RUNTIME%\primary-runtime\dependencies\node\bin\node.exe" set "NODE=%DSH_RUNTIME%\primary-runtime\dependencies\node\bin\node.exe"
+if not defined NODE for /f "delims=" %%I in ('where node 2^>nul') do if not defined NODE set "NODE=%%I"
+if not defined NODE if exist "%ProgramFiles%\nodejs\node.exe" set "NODE=%ProgramFiles%\nodejs\node.exe"
+if not defined NODE if exist "%ProgramFiles(x86)%\nodejs\node.exe" set "NODE=%ProgramFiles(x86)%\nodejs\node.exe"
+if not defined NODE if exist "%LOCALAPPDATA%\Programs\nodejs\node.exe" set "NODE=%LOCALAPPDATA%\Programs\nodejs\node.exe"
+if not defined NODE (
+  echo [build-tgz] node not found in DSH_NODE, DSH runtime, PATH or standard install locations.
   exit /b 1
 )
-where npm.cmd >nul 2>nul
-if errorlevel 1 (
-  echo [build-tgz] npm.cmd not found in PATH.
+
+set "PNPM="
+if defined DSH_PNPM if exist "%DSH_PNPM%" set "PNPM=%DSH_PNPM%"
+if not defined PNPM if defined DSH_RUNTIME if exist "%DSH_RUNTIME%\primary-runtime\dependencies\pnpm\bin\pnpm.cjs" set "PNPM=%DSH_RUNTIME%\primary-runtime\dependencies\pnpm\bin\pnpm.cjs"
+if not defined PNPM where npm.cmd >nul 2>nul
+if not defined PNPM if errorlevel 1 (
+  echo [build-tgz] neither DSH pnpm.cjs nor npm.cmd was found.
   exit /b 1
 )
 
 set "VERSION="
-for /f "usebackq delims=" %%v in (`node -p "require('./package.json').version"`) do set "VERSION=%%v"
+set "TMPV=%TEMP%\dsh-wolfram-version-%RANDOM%.txt"
+"%NODE%" -p "require('./package.json').version" > "%TMPV%" 2>nul
+if not errorlevel 1 set /p VERSION=<"%TMPV%"
+del /q "%TMPV%" >nul 2>nul
 if not defined VERSION (
   echo [build-tgz] cannot read the version from package.json.
   exit /b 1
 )
 
 set "PKGNAME="
-for /f "usebackq delims=" %%n in (`node -p "require('./package.json').name.replace('@','').replace('/','-')"`) do set "PKGNAME=%%n"
+set "TMPN=%TEMP%\dsh-wolfram-name-%RANDOM%.txt"
+"%NODE%" -p "require('./package.json').name.replace('@','').replace('/','-')" > "%TMPN%" 2>nul
+if not errorlevel 1 set /p PKGNAME=<"%TMPN%"
+del /q "%TMPN%" >nul 2>nul
 if not defined PKGNAME (
   echo [build-tgz] cannot read the package name from package.json.
   exit /b 1
@@ -95,15 +120,19 @@ if not defined PKGNAME (
 del /q *.tgz >nul 2>nul
 rem A package.json written by PowerShell's Set-Content starts with a UTF-8 BOM;
 rem dsh then rejects the packed plugin ("Unexpected token 'BOM'"). Fail here instead.
-node "%~dp0scripts\check-package.js"
+"%NODE%" "%~dp0scripts\check-package.js"
 if errorlevel 1 (
   echo [build-tgz] package.json is not clean UTF-8 JSON.
   exit /b 1
 )
 echo [build-tgz] packing %PKGNAME% %VERSION%
-call npm pack
+if defined PNPM (
+  "%NODE%" "%PNPM%" pack
+) else (
+  call npm pack
+)
 if errorlevel 1 (
-  echo [build-tgz] npm pack failed.
+  echo [build-tgz] pack failed.
   exit /b 1
 )
 

@@ -6,7 +6,7 @@ Windows (текст только ASCII), Python — всегда абсолют�
 
 | Инструмент | Что делает |
 |---|---|
-| `node tools\new-task.mjs <имя> [--title "…"]` | Создаёт `tasks/<имя>/`: `TASK.md`, `report.md`, `code.wl`, `_plots/`, `_work/`. `--title` задаёт заголовок в `TASK.md` и `report.md` (по умолчанию — имя). Существующую задачу не трогает. |
+| `tools\new-task.cmd <имя> [--title "…"]` | Создаёт `tasks/<имя>/`: `TASK.md`, `report.md`, `code.wl`, `_plots/`, `_work/`. `--title` задаёт заголовок в `TASK.md` и `report.md` (по умолчанию — имя). Существующую задачу не трогает. Берёт Node из DSH-рантайма. |
 | `tools\build-report.cmd <report.md\|report.tex>` | Собирает `report.docx` + `report.pdf` рядом с исходником через PDFConv и после успешной сборки делает снимок версии в `_versions\<YYYY_MM_DD-HH_MM_SS>\`. `--check` — только окружение, `--no-overwrite` — не заменять существующие результаты (код 3), `--no-snapshot` — без снимка, `--keep N` — сколько версий хранить. |
 | `tools\pdfcheck.cmd <report.pdf>` | Проверяет PDF: страницы, текстовый слой и кириллицу, изображения, а также layout (почти пустые страницы, низкое заполнение, выход картинки за поля, возможный разрыв таблицы); `--pages 1`, `--out _work` — рендер страниц в PNG; `--strict-layout` — код 3 при layout-предупреждениях. |
 | `tools\check-report.cmd <report.pdf>` | Проверяет, что рядом есть `report.docx`, затем вызывает `pdfcheck.cmd` (по умолчанию `--pages 1`) и пробрасывает его код возврата. |
@@ -20,7 +20,8 @@ Windows (текст только ASCII), Python — всегда абсолют�
 (Python 3.14; `DSH_PYTHON` переопределяет путь, если он абсолютный). Лаунчеры `py`/`pyw` и
 `python` из PATH не используются: на этой машине лаунчер `py` запускает 3.15 без научного стека.
 
-Node для снимков `_versions` ищется в порядке: `DSH_NODE` (абсолютный путь), затем `node`
-в PATH, затем стандартные каталоги `Program Files`/`LocalAppData`. Если Node не найден,
-`build-report` всё равно собирает PDF/DOCX, но предупреждает и не делает снимок;
-`snapshot.cmd` завершается с ошибкой и подсказывает задать `DSH_NODE`.
+Node для снимков `_versions` ищется в порядке: `DSH_NODE` (абсолютный путь), затем
+Node из установленного DSH (`DSH_RUNTIME`, `DSH_NODE_EXECUTABLE`, `DSH_INSTALL_DIR`),
+затем `node` в PATH, затем стандартные каталоги `Program Files`/`LocalAppData`.
+Если Node не найден, `build-report` всё равно собирает PDF/DOCX, но предупреждает
+и не делает снимок; `snapshot.cmd` завершается с ошибкой и подсказывает задать `DSH_NODE`.

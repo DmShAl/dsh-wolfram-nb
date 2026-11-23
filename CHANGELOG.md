@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.16.17 — 2026-11-23
+
+### Changed
+
+- **Build/install uses the DSH runtime by default.** `build-tgz.bat` resolves
+  `node.exe`, `pnpm.cjs` and `dsh.cmd` from `DSH_RUNTIME` / `DSH_NODE_EXECUTABLE` /
+  `DSH_INSTALL_DIR` (or the usual `C:\Tools\DSH` install) before falling back to
+  system `node`/`npm`. Packing uses the bundled pnpm; no system npm is required.
+- **Workspace tools use the DSH Node.** `build-report.cmd`, `snapshot.cmd`,
+  `new-task.cmd` (new wrapper) and `InitMath.cmd` resolve Node from the installed
+  DSH first, then `DSH_NODE`/PATH. `tools\new-task.cmd` replaces the bare `node
+  tools\new-task.mjs` instruction in `AGENTS.md`.
+
 ## 1.16.16 — 2026-11-22
 
 ### Fixed

@@ -1,4 +1,4 @@
-# Wolfram Notebook for DeepSeek Harness (`dsh-wolfram-nb`)
+﻿# Wolfram Notebook for DeepSeek Harness (`dsh-wolfram-nb`)
 
 > This build is documented primarily in Russian: [README.md](README.md). The Chinese text of the
 > upstream project is kept in [README.zh.md](README.zh.md) and may lag behind the code.
@@ -23,7 +23,7 @@ the right side of the conversation.
 
 ## Install and distribution
 
-This fork is built and installed locally (version 1.16.15, bridge 1.3.5):
+This fork is built and installed locally (version 1.16.17, bridge 1.3.5):
 
 ```bat
 build-tgz.bat            :: build the tarball
@@ -32,7 +32,7 @@ build-tgz.bat install    :: build and install it into the desktop profile
 
 `build-tgz.bat install` removes the previous version first: pnpm otherwise keeps the files of an
 older build when the version number did not change. Restart DSH completely afterwards. Check with
-`wolfram_notebook action="status"` (`Plugin 1.16.15, bridge: 1.3.5`) or `node scripts/smoke.mjs`
+`wolfram_notebook action="status"` (`Plugin 1.16.17, bridge: 1.3.5`) or `node scripts/smoke.mjs`
 (14/14).
 
 **From a clone:** install the clone directory as a bundle with
@@ -139,7 +139,7 @@ refused.
 live in it, so a machine-global `~/.dsh/AGENTS.md` is not needed — a new machine only needs the
 plugins `dsh-wolfram-nb` and `dsh-pdfconv`, then `/initmath`.
 
-Next: `node tools\new-task.mjs <name> --title "Human-readable title"` creates `TASK.md`,
+Next: `tools\new-task.cmd <name> --title "Human-readable title"` creates `TASK.md`,
 `report.md`, `code.wl`, `_plots\` and `_work\`; compute with the `wolfram_*` tools; run independent
 checks through `tools\python.cmd` (Python 3.14 with numpy/scipy/sympy/mpmath); build the report with
 `tools\build-report.cmd`, check it with `tools\check-report.cmd <report.pdf>` (PDF+DOCX plus

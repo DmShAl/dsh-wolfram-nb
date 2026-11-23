@@ -1,4 +1,4 @@
-# Wolfram Language в DeepSeek Harness (`dsh-wolfram-nb`)
+﻿# Wolfram Language в DeepSeek Harness (`dsh-wolfram-nb`)
 
 Плагин делает локальную Mathematica «своим» инструментом агента: он вызывает ваше
 лицензированное ядро `math.exe`, а результат — формулы, графики, ошибки — показывает в живой
@@ -6,11 +6,11 @@
 
 - Русская версия — основная (этот файл). English: [README.en.md](README.en.md).
   中文: [README.zh.md](README.zh.md) — исходный текст проекта nashihang777, может отставать.
-- Текущая версия: **1.16.15**, bridge `1.3.5`. История изменений — [CHANGELOG.md](CHANGELOG.md),
+- Текущая версия: **1.16.17**, bridge `1.3.5`. История изменений — [CHANGELOG.md](CHANGELOG.md),
   установка из локальной сборки — [INSTALL.md](INSTALL.md), выпуск версий — [RELEASING.md](RELEASING.md).
 
 **Требования:** Windows (обнаружение ядра через реестр — только Windows; на macOS/Linux путь
-задаётся вручную), установленная Mathematica или Wolfram Engine, DSH, `node`/`npm.cmd` в `PATH`.
+задаётся вручную), установленная Mathematica или Wolfram Engine, DSH; Node/pnpm/dsh берутся из DSH-рантайма, системный `node`/`npm` не обязателен.
 Для сборки отчётов — Python **3.14** по абсолютному пути `C:\Tools\Scripts\Python314\python.exe`
 (в скриптах нет лаунчера `py` и PATH-фолбэков: на этой машине он запускает 3.15 без научного
 стека). Плагин не поставляет и не перераспространяет Wolfram-компоненты.
@@ -22,14 +22,14 @@ build-tgz.bat            :: собрать tgz
 build-tgz.bat install    :: собрать и установить в профиль desktop
 ```
 
-Скрипт собирает npm-пакет, снимает предыдущую версию из профиля (`dsh plugin remove`) и ставит
+Скрипт собирает пакет через pnpm из DSH-рантайма, снимает предыдущую версию из профиля (`dsh plugin remove`) и ставит
 новую. Удаление перед установкой обязательно: pnpm иначе оставляет файлы прежней сборки, если
 номер версии не изменился. После установки DSH нужно **полностью перезапустить**.
 
 Проверка:
 
 ```
-wolfram_notebook action="status"   →  "Plugin 1.16.15, bridge: 1.3.5 (Mathematica 15.x)"
+wolfram_notebook action="status"   →  "Plugin 1.16.17, bridge: 1.3.5 (Mathematica 15.x)"
 node scripts/smoke.mjs             →  11/11 steps passed
 ```
 
@@ -126,7 +126,7 @@ Git-репозиторий создаётся с первым коммитом �
 глобальный `~/.dsh/AGENTS.md` для расчётов не нужен — на новой машине достаточно плагинов
 `dsh-wolfram-nb` и `dsh-pdfconv`, затем `/initmath`.
 
-Дальше: `node tools\new-task.mjs <имя> --title "Человеческое название"` — создаёт `TASK.md`,
+Дальше: `tools\new-task.cmd <имя> --title "Человеческое название"` — создаёт `TASK.md`,
 `report.md`, `code.wl`, `_plots\`, `_work\`; расчёт инструментами `wolfram_*`; независимая
 проверка через `tools\python.cmd` (Python 3.14: numpy/scipy/sympy/mpmath); отчёт
 `tools\build-report.cmd`, проверка `tools\check-report.cmd report.pdf` (PDF+DOCX и `pdfcheck`).

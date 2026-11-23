@@ -1,12 +1,12 @@
-# Установка плагина из локальной сборки
+﻿# Установка плагина из локальной сборки
 
-`build-tgz.bat` собирает npm-пакет (`npm pack`) и, с аргументом `install`, ставит его в профиль
+`build-tgz.bat` собирает пакет (`pnpm pack` из DSH-рантайма; `npm pack` — fallback) и, с аргументом `install`, ставит его в профиль
 DSH через `dsh plugin ... remove` + `add file:<tgz>`.
 
 ## Требования
 
 - Windows;
-- `node` и `npm.cmd` в `PATH`;
+- Node/pnpm/dsh из установленного DSH (или `node`/`npm.cmd` в `PATH` как fallback);
 - DSH (Desktop или Portable) с `dsh.cmd`;
 - Mathematica или Wolfram Engine с `math.exe` (в tgz Wolfram-компонентов нет).
 
@@ -24,7 +24,7 @@ build-tgz.bat install    :: собрать и установить в профи
 Проверка:
 
 ```
-wolfram_notebook action="status"   →  Plugin 1.16.15, bridge: 1.3.5 (Mathematica 15.x)
+wolfram_notebook action="status"   →  Plugin 1.16.17, bridge: 1.3.5 (Mathematica 15.x)
 node scripts/smoke.mjs             →  11/11 steps passed
 ```
 
@@ -33,7 +33,7 @@ node scripts/smoke.mjs             →  11/11 steps passed
 1. Читает `name`/`version` из `package.json`.
 2. Проверяет, что `package.json` — чистый UTF-8 без BOM (`scripts/check-package.js`); с BOM
    `dsh plugin add` пакет отвергает.
-3. Удаляет старые `*.tgz` и запускает `npm pack`
+3. Удаляет старые `*.tgz` и запускает pnpm pack (или npm pack как fallback)
    (`dsh-wolfram-nb-<version>.tgz`).
 4. С аргументом `install` вызывает:
 
@@ -95,7 +95,7 @@ pnpm удалит пакет из зависимостей; запись `dsh-wo
 
 ```bat
 npm pack
-dsh plugin --profile desktop add "file:%CD%\dsh-wolfram-nb-1.16.15.tgz"
+dsh plugin --profile desktop add "file:%CD%\dsh-wolfram-nb-1.16.17.tgz"
 ```
 
 Или в GUI: **Plugins → Add plugin** → каталог этого репозитория. Пакет
