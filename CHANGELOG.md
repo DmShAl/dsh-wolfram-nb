@@ -15,9 +15,13 @@
   The schema package is loaded from the Host's own installation instead of this package:
   a linked checkout has no node_modules, and Node resolves the module graph by real path.
   When nothing is found, the page says that no form is served and the tools run unchanged.
+- **A language switch on that page.** `uiLanguage` (`auto` | `zh` | `en` | `ru`) localises the
+  card and its Settings navigation row only; `auto` follows the DSH locale and keeps following
+  it while the page is open, so the rest of the GUI stays in the language chosen in the DSH
+  settings. The switch sits on the label row instead of dropping below it.
 - **`icon.png`:** the `icon.svg` artwork rasterized at 256x256 on a transparent
-  background, for registries that refuse SVG. `icon.svg` keeps backing the `./icon`
-  export.
+  background, for registries that refuse SVG. It is listed in the package `files`, so the
+  tarball carries it; `icon.svg` keeps backing the `./icon` export.
 - **The published panel record names its `workspace`**, so the picker resolves a
   workspace-relative directory and the absolute directory of the open notebook against
   the same root.

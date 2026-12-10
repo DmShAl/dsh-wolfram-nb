@@ -12,7 +12,7 @@
 - Сборка/установка из репозитория: `build-tgz.bat` → tgz, `build-tgz.bat install` →
   `dsh plugin remove` + `add file:<tgz>` (сначала удаление: pnpm иначе оставляет файлы
   прежней сборки с тем же номером версии). Подробности в `INSTALL.ru.md`.
-- Тесты: `npm test` (node --test, живое ядро, 88 тестов, часть пропускается без документации или Python-пакетов, ~3–5 мин); приёмка установленной
+- Тесты: `npm test` (node --test, живое ядро, 92 теста, часть пропускается без документации или Python-пакетов, ~3–5 мин); приёмка установленной
   сборки — `node scripts/smoke.mjs` (14 шагов, ~12 с). `npm.cmd` доступен
   (`C:\Program Files\nodejs`), Node v24.21.0.
 - Ядра стартуют в UTF-8 (`bridge.wl`, переопределяется `DSH_WOLFRAM_CHARACTER_ENCODING`).

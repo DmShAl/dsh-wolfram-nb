@@ -24,7 +24,7 @@ build-tgz.bat install    :: 组装并安装到 desktop 配置
 
 ```
 wolfram_notebook action="status"   →  "Plugin 1.16.19, bridge: 1.3.5 (Mathematica 15.x)"
-node scripts/smoke.mjs             →  11/11 steps passed
+node scripts/smoke.mjs             →  14/14 steps passed
 ```
 
 其他方式：克隆仓库，用 `plugin_manager install_bundle target=<路径>` 作为捆绑包（bundle）安装；在 `.dsh` 配置中，该插件的条目与其他构建相同（`dsh.profile.bundles`）。npm 上的 `nashihang777-dsh-wolfram-nb` 包是最初的上游项目，不是本构建。
@@ -261,7 +261,7 @@ Windows 控制台编码的差异。修改 `bridge.wl` 后调用 `wolfram_noteboo
 
 检查：
 
-- `npm test` —— 88 个测试，针对活内核，约 3–5 分钟；
+- `npm test` —— 92 个测试，针对活内核，约 3–5 分钟；
 - `node scripts/smoke.mjs` —— 启动插件并调用每个工具（约 10 秒）；安装后的验收，
   `--with-alpha` 增加一次对 Wolfram|Alpha 的请求（需要网络）；
 - `build-tgz.bat` 检查 `package.json` 是不带 BOM 的纯 UTF-8（PowerShell 的 `Set-Content

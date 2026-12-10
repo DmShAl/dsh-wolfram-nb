@@ -12,7 +12,7 @@
 - 从仓库构建/安装：`build-tgz.bat` → tgz，`build-tgz.bat install` →
   `dsh plugin remove` + `add file:<tgz>`（先删除：否则 pnpm 会留下同版本号的
   旧构建文件）。详见 `INSTALL.md`。
-- 测试：`npm test`（node --test，活内核，88 项，缺文档或缺 Python 包时跳过若干项，约 3–5 分钟）；对已安装构建的验收 ——
+- 测试：`npm test`（node --test，活内核，92 项，缺文档或缺 Python 包时跳过若干项，约 3–5 分钟）；对已安装构建的验收 ——
   `node scripts/smoke.mjs`（14 步，约 12 秒）。`npm.cmd` 可用
   （`C:\Program Files\nodejs`），Node v24.21.0。
 - 内核以 UTF-8 启动（`bridge.wl`，可由 `DSH_WOLFRAM_CHARACTER_ENCODING` 覆盖）。

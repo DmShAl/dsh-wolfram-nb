@@ -30,7 +30,7 @@ build-tgz.bat install    :: собрать и установить в профи
 
 ```
 wolfram_notebook action="status"   →  "Plugin 1.16.19, bridge: 1.3.5 (Mathematica 15.x)"
-node scripts/smoke.mjs             →  11/11 steps passed
+node scripts/smoke.mjs             →  14/14 steps passed
 ```
 
 Другие способы: склонировать репозиторий и поставить его как bundle через
@@ -283,7 +283,7 @@ JSON запроса пишется чистым ASCII (не-ASCII экранир
 
 Проверки:
 
-- `npm test` — 88 тестов против живого ядра, ~3–5 мин;
+- `npm test` — 92 теста против живого ядра, ~3–5 мин;
 - `node scripts/smoke.mjs` — поднимает плагин и вызывает каждый инструмент (~10 с); приёмка после
   установки, `--with-alpha` добавляет запрос к Wolfram|Alpha (нужна сеть);
 - `build-tgz.bat` проверяет, что `package.json` — чистый UTF-8 без BOM (PowerShell `Set-Content
