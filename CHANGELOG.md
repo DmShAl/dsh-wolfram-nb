@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.16.19 — 2026-12-10
+
+### Added
+
+- **Settings page for the plugin.** The Host half declares a `Config` schema
+  (`@deepseek-ai/schemastery`, every field `.volatile()`) and the client half registers a
+  Settings page (`settings.section` plus a `settings.section.icon` glyph), so
+  **Settings -> Wolfram notebook** edits the kernel path, kernel arguments, evaluation
+  timeout, idle shutdown, parallel jobs and the Init Math chip.
+  Writes reach the running plugin: a kernel or arguments change drops live kernels, the
+  numbers apply to the next call or job, and the chip hides at once. Overridden fields
+  carry a marker with **Reset**.
+  The schema package is loaded from the Host's own installation instead of this package:
+  a linked checkout has no node_modules, and Node resolves the module graph by real path.
+  When nothing is found, the page says that no form is served and the tools run unchanged.
+- **`icon.png`:** the `icon.svg` artwork rasterized at 256x256 on a transparent
+  background, for registries that refuse SVG. `icon.svg` keeps backing the `./icon`
+  export.
+- **The published panel record names its `workspace`**, so the picker resolves a
+  workspace-relative directory and the absolute directory of the open notebook against
+  the same root.
+
+### Fixed
+
+- **The notebook picker no longer lists one `.nb` twice.** It scans three directories
+  (the workspace root, `wolfram-notebooks` and the directory of the current notebook) and
+  deduplicated the joined path as a raw string, so `wolfram-notebooks/demo.nb` and
+  `C:/Users/me/work/wolfram-notebooks/demo.nb` — or a backslash and a slash spelling —
+  both survived. Directories and files are now compared by a resolved, case-folded key.
+
+### Changed
+
+- **Chinese is the primary documentation language.** `README.md`, `INSTALL.md`,
+  `RELEASING.md` and the repository `AGENTS.md` are Chinese; the Russian texts live on as
+  `README.ru.md`, `INSTALL.ru.md`, `RELEASING.ru.md` and `AGENTS.ru.md`, while
+  `README.en.md` stays English with its switcher updated. `README.zh.md` (the archived
+  upstream translation) is retired: the new Chinese README is maintained against the
+  Russian one. The `workspace/` template docs are Chinese in place — one copy per file,
+  because `/initmath` copies that folder into every task folder.
+
 ## 1.16.18 — 2026-11-23
 
 ### Changed
