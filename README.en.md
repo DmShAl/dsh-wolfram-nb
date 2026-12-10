@@ -57,7 +57,7 @@ The release flow for this fork (version bump, tests, build, tag, push) is docume
 | `wolfram_state` | `status` reports Global symbols, memory, `$Assumptions` and packages; `symbols` lists defined symbols (no temporary `$` names); `save`/`load` persist the Global context (load defaults to the newest save); `clear` drops it |
 | `wolfram_render` | exports `Plot`/`Graphics` to PNG/SVG/PDF/JPG with `ImageResolution`, creating the directory, auto-loading MaTeX when the expression uses it |
 | `wolfram_batch` | runs independent snippets in parallel kernels (`maxParallel`, up to 12 items) and reports OK/FAILED per item |
-| `wolfram_ready` | Reports whether the folder can take a task: `AGENTS.md`/`tools` (naming what is missing), the toolchain, and the git repository state; the plugin repository is reported as not a calculation folder. `deep: true` also checks the Python packages (numpy, scipy, mpmath, sympy, pymupdf, python-docx) and the installed Mathematica packages (MaTeX, FeynCalc, FeynArts, xAct); optional packages are listed but never make `ok` false |
+| `wolfram_ready` | Reports whether the folder can take a task: `AGENTS.md`/`tools` (naming what is missing), the document language (`.dsh-wolfram/settings.json`), the toolchain, and the git repository state; the plugin repository is reported as not a calculation folder. `deep: true` also checks the Python packages (numpy, scipy, mpmath, sympy, pymupdf, python-docx) and the installed Mathematica packages (MaTeX, FeynCalc, FeynArts, xAct); optional packages are listed but never make `ok` false |
 | `wolfram_check` | Static inspection with CodeInspector before running: syntax errors and suspicious constructs with line numbers; accepts inline `code` or a `path` to a file. Script mode hides `SuspiciousSessionSymbol` and `NonASCIICharacter` noise (Print/Set/Clear and Cyrillic text in a standalone script), shows per-tag counters and how many were hidden; `strict: true` returns everything. The code is never evaluated |
 | `wolfram_help` | Symbol lookup in the running kernel: matches, readable usage text (box islands flattened without a front end), `SyntaxInformation` (`ArgumentsPattern`), attributes and the real option names with defaults; the exact match keeps the full block, neighbours stay one line, `options: false` drops the option list |
 | `wolfram_doc` | Reads the local reference page of a symbol (the "Details" notes) from the installed documentation — offline and version-exact; the page is cached per symbol and every `ReferencePages` section is searched |
@@ -178,6 +178,7 @@ Override the row's `config` in the profile's `cordis.patch.yml`:
     idleMs: 1800000
     # kernelArgs: ['-pacletreadonly']   # optional
     # maxRunningJobs: 4                 # optional
+    # docLanguage: zh                   # zh | en | ru
 ```
 
 | Field | Default | Meaning |
@@ -187,6 +188,7 @@ Override the row's `config` in the profile's `cordis.patch.yml`:
 | `idleMs` | 1800000 | How long an idle kernel is kept before being reclaimed |
 | `kernelArgs` | `[]` | Extra arguments passed to `math.exe`, e.g. `['-pacletreadonly']` to disable paclet auto-updates |
 | `maxRunningJobs` | `4` | How many jobs may run at once; extra submissions wait in a FIFO queue |
+| `docLanguage` | `zh` | Language of the documents in a calculation folder (AGENTS.md, NOTES.md, TASK.md, report.md): `zh` / `en` / `ru` |
 
 `wolfram_eval` also accepts a per-call `timeoutMs` (milliseconds) that overrides the configured
 default; timeout errors now include the kernel's last output lines.
@@ -202,9 +204,15 @@ profile's override layer and applies live, with no DSH restart:
 | Kernel path, kernel arguments | Live kernels are dropped at once; the next call starts a kernel with the new values |
 | Evaluation timeout, idle shutdown, parallel jobs | The next call or the next job takes the new value |
 | "Show the Init Math chip" | The composer chip is hidden or restored immediately; the `/initmath` command keeps working either way |
+| "Document language" | Default language for new calculation folders: Chinese / English / Russian; each folder keeps its own choice in `.dsh-wolfram/settings.json`. Run Init Math on an existing folder once more and template documents you have not edited switch to the new language |
 
 A field the card changed is marked **Overridden**, and **Reset** beside it removes the override and
 falls back to `cordis.patch.yml` or the default. The card projects `.volatile()` fields only.
+
+The document language is also written into the calculation folder as
+`.dsh-wolfram/settings.json` (key `docLanguage`); `tools\new-task` reads it there, so a folder
+keeps its own choice. After switching, run Init Math again: documents that still match a shipped
+template are relocalized, while documents you edited stay as written and are listed in the report.
 
 The form comes from the Host's settings service and the schema package is loaded from the Host's
 own installation. With a **linked checkout** (the repository symlinked into the profile) the Host
@@ -295,7 +303,8 @@ reload the plugin (in this repository that is done by toggling its enabled state
 
 Tests and checks:
 
-- `npm test` — 92 cases against the real kernel, about 3–5 minutes.
+- `npm test` — 96 cases against the real kernel, about 3–5 minutes.
+- `node test/language.test.mjs` — no kernel: checks document-language normalization, the folder record and relocalization.
 - `node scripts/smoke.mjs` — boots the plugin and calls every tool once (~10 s); use it to accept a
   build after installing. `--with-alpha` adds the Wolfram|Alpha call (needs a network).
 - `build-tgz.bat` validates that `package.json` is clean UTF-8 JSON before packing: PowerShell's

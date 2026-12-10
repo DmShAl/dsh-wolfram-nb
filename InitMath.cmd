@@ -21,11 +21,11 @@ if not defined NODE (
 
 rem Prepare a folder for Wolfram calculations: copies AGENTS.md, NOTES.md,
 rem README.md, .gitignore and tools\ from workspace\, creates tasks\ + data\.
-rem Usage: InitMath.cmd "D:\path\to\folder" [--force]
+rem Usage: InitMath.cmd "D:\path\to\folder" [--force] [--language zh|en|ru]
 rem With arguments it runs unattended (no pause), so scripts and DSH can call it;
 rem without arguments it asks for the folder and waits, for a double-click.
 if not "%~1"=="" goto run
-echo usage: %~nx0 "D:\path\to\folder" [--force]
+echo usage: %~nx0 "D:\path\to\folder" [--force] [--language zh^|en^|ru]
 echo.
 set /p "TARGET=Folder: "
 if not defined TARGET exit /b 2

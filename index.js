@@ -10,7 +10,19 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFile
 import { dirname, basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { resolveKernel } from './kernel-discovery.js'
-import { initMathWorkspace, isInsideRepository, checkEnvironment, initGitRepository, gitSnapshot, gitState } from './scaffold.js'
+import {
+  initMathWorkspace,
+  isInsideRepository,
+  checkEnvironment,
+  initGitRepository,
+  gitSnapshot,
+  gitState,
+  normalizeDocumentLanguage,
+  workspaceDocumentLanguage,
+  DOCUMENT_LANGUAGE_LABELS,
+  DEFAULT_DOCUMENT_LANGUAGE,
+  WORKSPACE_SETTINGS_PATH,
+} from './scaffold.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const BRIDGE_PATH = join(HERE, 'bridge.wl')
@@ -151,6 +163,8 @@ export const Config = Schema === null
     initMath: Schema.boolean().default(true).volatile(),
     // Language of the plugin's Settings page: "auto" follows the DSH locale.
     uiLanguage: Schema.union(['auto', 'zh', 'en', 'ru']).default('auto').volatile(),
+    // Language of the documents a prepared workspace produces.
+    docLanguage: Schema.union(['zh', 'en', 'ru']).default(DEFAULT_DOCUMENT_LANGUAGE).volatile(),
   })
 
 function asciiJson(value) {
@@ -684,6 +698,7 @@ export function apply(ctx, config = {}) {
   const timeoutMs = () => settingNumber(config?.timeoutMs, DEFAULT_TIMEOUT_MS)
   const idleMs = () => settingNumber(config?.idleMs, DEFAULT_IDLE_MS)
   const initMathEnabled = () => settingValue(config?.initMath) !== false
+  const docLanguage = () => normalizeDocumentLanguage(settingValue(config?.docLanguage))
 
   const disposeKernel = (key) => {
     const kernel = registry.get(key)
@@ -1059,7 +1074,7 @@ export function apply(ctx, config = {}) {
         const mismatch = kernel?.bridgeMismatch ? ` (version mismatch allowed: ${kernel.bridgeMismatch})` : ''
         const bridge = ` Plugin ${PLUGIN_VERSION}, bridge: ${kernel?.bridgeVersion ?? 'n/a'}${mismatch} (Mathematica ${kernel?.kernelVersion ?? 'n/a'}). Evaluations: ${stats.evaluations}, timeouts: ${stats.timeouts}, restarts: ${stats.restarts}.`
         // Live values, so the answer shows what the configuration card last wrote.
-        const settings = ` Settings: timeout ${Math.round(timeoutMs() / 1000)} s, idle ${Math.round(idleMs() / 60_000)} min, jobs ${maxRunningJobs()}, Init Math ${initMathEnabled() ? 'on' : 'off'}.`
+        const settings = ` Settings: timeout ${Math.round(timeoutMs() / 1000)} s, idle ${Math.round(idleMs() / 60_000)} min, jobs ${maxRunningJobs()}, Init Math ${initMathEnabled() ? 'on' : 'off'}, documents ${DOCUMENT_LANGUAGE_LABELS[docLanguage()]}.`
         const summary = kernel === undefined
           ? `No kernel is running for this session (${context.cwd}). ${discovery}${bridge}${settings}`
           : `Wolfram kernel pid ${kernel.pid ?? 'n/a'} in ${context.cwd}. ${discovery}${runtime}${bridge}${settings} Notebook documents go to ${join(context.cwd, PUBLISH_DIR, LATEST_NAME)}.`
@@ -2351,7 +2366,7 @@ export function apply(ctx, config = {}) {
     name: 'wolfram_ready',
     description: [
       'Report whether the current folder is ready for calculations: the workspace files (AGENTS.md, tools/),',
-      'the local git repository and the toolchain (Mathematica, PDFConv, Python, MiKTeX, Git, Node).',
+      'the local git repository, the document language and the toolchain (Mathematica, PDFConv, Python, MiKTeX, Git, Node).',
       'Call it at the start of a session in a prepared folder, or right after /initmath, and confirm the result to the user.',
     ].join(' '),
     parameters: {
@@ -2371,6 +2386,7 @@ export function apply(ctx, config = {}) {
           prepared: { type: 'boolean' },
           envOk: { type: 'integer' },
           envTotal: { type: 'integer' },
+          documentLanguage: { type: 'string', enum: ['zh', 'en', 'ru'] },
           summary: { type: 'string' },
         },
       },
@@ -2394,9 +2410,15 @@ export function apply(ctx, config = {}) {
       const found = env.filter((item) => item.ok).length
       const missing = env.filter((item) => !item.ok).map((item) => item.name)
       const gitInfo = gitState(cwd)
+      const recordedLanguage = workspaceDocumentLanguage(cwd)
+      const documentLanguage = recordedLanguage ?? docLanguage()
+      const languageLine = recordedLanguage === null
+        ? `Documents: ${DOCUMENT_LANGUAGE_LABELS[documentLanguage]} (default; /initmath records the choice in ${WORKSPACE_SETTINGS_PATH})`
+        : `Documents: ${DOCUMENT_LANGUAGE_LABELS[documentLanguage]} (${WORKSPACE_SETTINGS_PATH})`
       const lines = [
         `${prepared ? 'Ready' : 'Not prepared'}: ${cwd}`,
         workspaceLine,
+        languageLine,
         `Environment: ${found}/${env.length} OK${missing.length === 0 ? '' : ` (missing: ${missing.join(', ')})`}`,
       ]
       if (deep) {
@@ -2413,7 +2435,14 @@ export function apply(ctx, config = {}) {
           ? 'All good — ready for a task.'
           : 'Not everything is in place; see the lines above.',
       )
-      return { ok: prepared && found === env.length, prepared, envOk: found, envTotal: env.length, summary: lines.join('\n') }
+      return {
+        ok: prepared && found === env.length,
+        prepared,
+        envOk: found,
+        envTotal: env.length,
+        documentLanguage,
+        summary: lines.join('\n'),
+      }
     },
   }
 
@@ -2462,7 +2491,7 @@ export function apply(ctx, config = {}) {
 
     ctx.effect(() => commands.register({
       name: 'initmath',
-      description: 'Prepare a folder for Wolfram calculations (AGENTS.md, tools, NOTES, local git)',
+      description: 'Prepare a folder for Wolfram calculations (AGENTS.md, tools, NOTES, local git) in the configured document language',
       input: { hint: '[target folder] [--no-git]' },
       handler: async ({ agent, rawInput }) => {
         let lockKey = null
@@ -2484,13 +2513,20 @@ export function apply(ctx, config = {}) {
           }
           initInFlight.add(lockKey)
 
-          const result = initMathWorkspace(target)
+          const result = initMathWorkspace(target, { language: docLanguage() })
           const env = checkEnvironment()
           const found = env.filter((item) => item.ok).length
           const lines = [
             `Prepared ${result.target} (${result.created.length} new, ${result.skipped.length} kept) · env ${found}/${env.length} OK`,
+            `  Documents     ${DOCUMENT_LANGUAGE_LABELS[result.language]} (${result.language}, ${WORKSPACE_SETTINGS_PATH})`,
             ...env.map((item) => `  ${item.ok ? 'OK  ' : 'MISS'}  ${item.name.padEnd(12)}  ${item.detail}`),
           ]
+          if (result.relocalized.length > 0) {
+            lines.push(`  Switched      ${result.relocalized.join(', ')}`)
+          }
+          if (result.keptModified.length > 0) {
+            lines.push(`  Kept edited   ${result.keptModified.join(', ')}`)
+          }
           if (found < env.length) {
             lines.push(`Missing: ${env.filter((item) => !item.ok).map((item) => item.name).join(', ')}`)
           }

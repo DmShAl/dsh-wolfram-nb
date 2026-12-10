@@ -30,6 +30,8 @@ robocopy D:\Projects\LLM\Hardness\dsh-wolfram-nb\workspace D:\Projects\MyTask /E
 
 现成任务示例在插件仓库里：`..\examples\`（漏斗、洛伦兹、ODE）。
 
+目录的文档语言记录在 `.dsh-wolfram/settings.json`；详见 `AGENTS.md` 和插件设置页。
+
 ## 快速开始
 
 ```powershell

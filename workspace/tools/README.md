@@ -6,7 +6,7 @@
 
 | 工具 | 作用 |
 |---|---|
-| `tools\new-task.cmd <名称> [--title "…"]` | 创建 `tasks/<名称>/`：`TASK.md`、`report.md`、`code.wl`、`_plots/`、`_work/`。`--title` 设置 `TASK.md` 和 `report.md` 的标题（默认用名称）。不改动已存在的任务。Node 取自 DSH 运行时。 |
+| `tools\new-task.cmd <名称> [--title "…"] [--language zh|en|ru]` | 创建 `tasks/<名称>/`：`TASK.md`、`report.md`、`code.wl`、`_plots/`、`_work/`。`--title` 设置 `TASK.md` 和 `report.md` 的标题（默认用名称）；`--language` 覆盖 `.dsh-wolfram/settings.json` 里的文档语言。不改动已存在的任务。Node 取自 DSH 运行时。 |
 | `tools\build-report.cmd <report.md\|report.tex>` | 通过 PDFConv 在源文件旁生成 `report.docx` + `report.pdf`，构建成功后把版本快照到 `_versions\<YYYY_MM_DD-HH_MM_SS>\`。`--check` — 只检查环境，`--no-overwrite` — 不替换已有结果（返回码 3），`--no-snapshot` — 不做快照，`--keep N` — 保留多少个版本。 |
 | `tools\pdfcheck.cmd <report.pdf>` | 检查 PDF：页面、文本层与西里尔字母、图像，以及版面（近乎空白的页、填充率低、图片超出页边、可能的表格断裂）；`--pages 1`、`--out _work` — 把页面渲染成 PNG；`--strict-layout` — 出现版面警告时返回码 3。 |
 | `tools\check-report.cmd <report.pdf>` | 检查旁边是否有 `report.docx`，然后调用 `pdfcheck.cmd`（默认 `--pages 1`）并透传其返回码。 |

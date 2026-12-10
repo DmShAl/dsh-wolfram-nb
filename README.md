@@ -41,7 +41,7 @@ node scripts/smoke.mjs             →  14/14 steps passed
 | `wolfram_state` | `status` — Global 符号、内存、`$Assumptions`、已加载包；`symbols` — 已定义的名称；`save` — `DumpSave` 到 `.dsh-wolfram/state-<时间>.mx`；`load` — 恢复最近一次保存或 `path` 指定的文件；`clear` — 清理 Global |
 | `wolfram_render` | 把 `Plot`/`Graphics` 导出为 PNG/SVG/PDF/JPG，带 `ImageResolution`；创建目录，表达式中含 MaTeX 时自动加载 |
 | `wolfram_batch` | 独立片段在各自内核中并行执行（`maxParallel`，最多 12），逐项报告 OK/FAILED |
-| `wolfram_ready` | 目录是否已为任务准备好：`AGENTS.md`/`tools`、环境（具体缺什么）、git 仓库。`deep: true` 另外检查 Python 包（numpy、scipy、mpmath、sympy、pymupdf、python-docx）和已安装的 Mathematica 包（MaTeX、FeynCalc、FeynArts、xAct）；可选包会被列出，但不会让 `ok` 变成 false |
+| `wolfram_ready` | 目录是否已为任务准备好：`AGENTS.md`/`tools`、文档语言（`.dsh-wolfram/settings.json`）、环境（具体缺什么）、git 仓库。`deep: true` 另外检查 Python 包（numpy、scipy、mpmath、sympy、pymupdf、python-docx）和已安装的 Mathematica 包（MaTeX、FeynCalc、FeynArts、xAct）；可选包会被列出，但不会让 `ok` 变成 false |
 | `wolfram_check` | 运行前用 CodeInspector 做静态检查：语法错误和可疑之处，带行号；接受 `code` 或文件 `path`。脚本模式默认隐藏 `SuspiciousSessionSymbol` 和 `NonASCIICharacter` 噪声（独立脚本中的 Print/Set/Clear 和西里尔字母属正常），按标签显示计数以及隐藏了多少；`strict: true` 返回全部。不执行代码 |
 | `wolfram_help` | 在运行中的内核里查找符号：usage、`ArgumentsPattern`、属性、带默认值的选项。详细块只给精确匹配，其余各一行；`options: false` 去掉选项列表 |
 | `wolfram_doc` | 符号本地帮助页的 “Details” 小节——离线，且严格对应此版本；页面按符号缓存，会搜索所有 `ReferencePages` 小节 |
@@ -149,6 +149,7 @@ wolfram_render  expr="Plot[Sin[x], {x, 0, 2 Pi}]"  format="svg"
     idleMs: 1800000
     # kernelArgs: ['-pacletreadonly']
     # maxRunningJobs: 4
+    # docLanguage: zh            # zh | en | ru
 ```
 
 | 字段 | 默认值 | 含义 |
@@ -158,6 +159,7 @@ wolfram_render  expr="Plot[Sin[x], {x, 0, 2 Pi}]"  format="svg"
 | `idleMs` | 1800000 | 空闲内核在被释放前存活多久 |
 | `kernelArgs` | `[]` | 传给 `math.exe` 的附加参数，例如 `['-pacletreadonly']` 用于关闭自动更新检查 |
 | `maxRunningJobs` | `4` | 同时运行多少个任务；其余在 FIFO 队列中等待 |
+| `docLanguage` | `zh` | 计算目录里文档（AGENTS.md、NOTES.md、TASK.md、report.md）的语言：`zh` / `en` / `ru` |
 
 `wolfram_eval` 可按调用接受 `timeoutMs` 覆盖设置；超时错误会带上内核输出的最后几行。
 
@@ -172,9 +174,14 @@ wolfram_render  expr="Plot[Sin[x], {x, 0, 2 Pi}]"  format="svg"
 | 内核路径、内核参数 | 立即丢弃现有内核，下一次调用用新值启动 |
 | 单次求值超时、空闲停机、并行任务数 | 下一次调用、下一个任务即采用新值 |
 | 「显示 Init Math 按钮」 | 立刻隐藏或恢复输入框里的按钮；`/initmath` 命令不受影响 |
+| 「文档语言」 | 新计算目录的默认文档语言：中文 / 英文 / 俄文；每个目录把自己的选择保存在 `.dsh-wolfram/settings.json` 中。对已有目录再运行一次 Init Math，未被编辑过的模板文档会换成新语言 |
 
 被卡片改过的字段带「已覆盖」标记，旁边的「重置」删掉这条覆盖、回落到 `cordis.patch.yml`
 或默认值。卡片只投影声明为 `.volatile()` 的字段。
+
+文档语言也写入计算目录的 `.dsh-wolfram/settings.json`（键 `docLanguage`）；`tools\new-task`
+从那里读取，因此目录自己的选择会一直保留。切换语言后重新运行 Init Math：仍与发布模板
+一致的文档会换成新语言，用户改过的文档保持原样并在报告里列出。
 
 表单由 Host 的设置服务提供，`Config` 的 schema 包取自 Host 自己的安装：以**链接目录**方式
 安装（把仓库软链进 profile）时，Host 若解析不到自带的 schema 包，页面会显示「没有提供配置
@@ -261,7 +268,8 @@ Windows 控制台编码的差异。修改 `bridge.wl` 后调用 `wolfram_noteboo
 
 检查：
 
-- `npm test` —— 92 个测试，针对活内核，约 3–5 分钟；
+- `npm test` —— 96 个测试，针对活内核，约 3–5 分钟；
+- `node test/language.test.mjs` —— 无需内核：检查文档语言的规范化、目录记录和切换时的重写；
 - `node scripts/smoke.mjs` —— 启动插件并调用每个工具（约 10 秒）；安装后的验收，
   `--with-alpha` 增加一次对 Wolfram|Alpha 的请求（需要网络）；
 - `build-tgz.bat` 检查 `package.json` 是不带 BOM 的纯 UTF-8（PowerShell 的 `Set-Content

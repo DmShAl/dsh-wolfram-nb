@@ -1,5 +1,42 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Document language for prepared workspaces.** A new `docLanguage` setting (`zh` | `en` |
+  `ru`, default `zh`) sits at the end of the Settings card, after the Init Math switch. It is
+  read live, so it can be changed at any time and is remembered across restarts. `/initmath`
+  copies the matching `workspace/` documents and records the choice in the folder's
+  `.dsh-wolfram/settings.json`; `tools\new-task` reads that file, so every workspace keeps its
+  own language. Running Init Math on the folder again relocalizes documents that still match a
+  shipped template and leaves edited ones untouched (the result lists them).
+- **English and Russian workspace templates.** `AGENTS.md`, `NOTES.md`, `README.md`,
+  `tools/README.md`, `tools/task-template.md`, `tools/report-template.md` and
+  `tools/stable-params.md` now ship as `*.en.md` / `*.ru.md` next to the Chinese base copy;
+  `scaffold.js` selects one and copies it under the canonical name. `new-task` writes its
+  `code.wl` comments and headings in the same language.
+- **The language is visible to the session.** `wolfram_ready` reports `Documents: <language>`
+  (and returns `documentLanguage`), `wolfram_notebook action="status"` lists it with the other
+  live settings, and each localized `AGENTS.md` tells the agent to write `TASK.md`,
+  `report.md`, figure captions and `NOTES.md` in the recorded language.
+- `node scaffold.js <folder> --language zh|en|ru` and `tools\new-task --language ...` for use
+  outside DSH.
+
+### Fixed
+
+- **`new-task` set the report title only in the Russian template.** It replaced the literal
+  `# Название отчёта`, while the shipped template says `# 报告标题`; the first heading is now
+  replaced whatever language the template is in.
+
+### Changed
+
+- The workspace template keeps one copy per document and language: English and Russian live
+  beside the Chinese base file as `*.en.md` / `*.ru.md`, so the prepared folder receives exactly
+  one copy of each document.
+- Tests: `test/language.test.mjs` covers normalization, the recorded choice, the switched
+  language, edited-document preservation and a corrupt settings file; the suite is now 96 cases.
+
 ## 1.16.19 — 2026-12-10
 
 ### Added

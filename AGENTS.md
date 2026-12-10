@@ -12,7 +12,7 @@
 - 从仓库构建/安装：`build-tgz.bat` → tgz，`build-tgz.bat install` →
   `dsh plugin remove` + `add file:<tgz>`（先删除：否则 pnpm 会留下同版本号的
   旧构建文件）。详见 `INSTALL.md`。
-- 测试：`npm test`（node --test，活内核，92 项，缺文档或缺 Python 包时跳过若干项，约 3–5 分钟）；对已安装构建的验收 ——
+- 测试：`npm test`（node --test，活内核，96 项，缺文档或缺 Python 包时跳过若干项，约 3–5 分钟）；对已安装构建的验收 ——
   `node scripts/smoke.mjs`（14 步，约 12 秒）。`npm.cmd` 可用
   （`C:\Program Files\nodejs`），Node v24.21.0。
 - 内核以 UTF-8 启动（`bridge.wl`，可由 `DSH_WOLFRAM_CHARACTER_ENCODING` 覆盖）。
@@ -22,6 +22,10 @@
   [RELEASING.ru.md](RELEASING.ru.md)。插件界面语言取自 DSH 设置
   （`client.js` 中的 `en`/`ru`/`zh` 词典，元数据在 `locale/*.json`）；设置页另有自己的
   语言项（配置键 `uiLanguage`：`auto` 随 DSH，或固定 `zh`/`en`/`ru`，只作用于设置页）。
+  文档语言是另一个配置项 `docLanguage`（`zh`/`en`/`ru`）：它决定 `/initmath` 复制哪种
+  语言的 `workspace/` 文档，并把选择写入计算目录的 `.dsh-wolfram/settings.json`；
+  `tools/new-task.mjs` 从那里读取。英文/俄文模板与中文并列存放（`AGENTS.en.md`、
+  `AGENTS.ru.md` 等），`scaffold.js` 选中一种后按规范名复制。
 
 ## Mathematica
 

@@ -257,13 +257,26 @@ test('Settings gets its own page for the configuration card', () => {
     ['kernel', 'kernelArgs', 'timeoutMs', 'idleMs', 'maxRunningJobs'].map((key) => `dsw-wl-setting-${key}`).sort(),
   )
   const selects = flat.filter((node) => node.type === "select")
-  assert.equal(selects.length, 1, 'the language row needs a select')
-  assert.equal(selects[0].props.id, 'dsw-wl-setting-uiLanguage')
-  assert.equal(selects[0].props.value, 'auto')
+  assert.equal(selects.length, 2, 'page language and document language need a select each')
+  const pageLanguage = selects.find((node) => node.props.id === 'dsw-wl-setting-uiLanguage')
+  assert.ok(pageLanguage !== undefined, 'the page-language select is missing')
+  assert.equal(pageLanguage.props.value, 'auto')
   assert.deepEqual(
-    selects[0].children.flat().map((option) => option.props.value),
+    pageLanguage.children.flat().map((option) => option.props.value),
     ['auto', 'zh', 'en', 'ru'],
   )
+  const documentLanguage = selects.find((node) => node.props.id === 'dsw-wl-setting-docLanguage')
+  assert.ok(documentLanguage !== undefined, 'the document-language select is missing')
+  assert.equal(documentLanguage.props.value, 'zh')
+  assert.deepEqual(
+    documentLanguage.children.flat().map((option) => option.props.value),
+    ['zh', 'en', 'ru'],
+  )
+  // The new setting sits after the Init Math switch, at the end of the card.
+  const rows = flat.filter((node) => typeof node.props?.['data-setting'] === 'string')
+  assert.deepEqual(rows.map((node) => node.props['data-setting']), [
+    'uiLanguage', 'kernel', 'kernelArgs', 'timeoutMs', 'idleMs', 'maxRunningJobs', 'initMath', 'docLanguage',
+  ])
   const switches = flat.filter((node) => node.type === "input" && node.props.type === "checkbox")
   assert.equal(switches.length, 1)
   assert.equal(switches[0].props.checked, true)

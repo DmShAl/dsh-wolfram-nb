@@ -8,6 +8,13 @@
 `~\.dsh\AGENTS.md`。若任务目录里另有 `AGENTS.md` 或 `CLAUDE.md`，它的优先级
 高于这些规则。
 
+## 文档语言
+
+这个目录的 `docLanguage`（`zh`、`en` 或 `ru`）记录在 `.dsh-wolfram/settings.json` 里。
+`TASK.md`、`report.md`、图注和 `NOTES.md` 的记录都用这个语言写。
+在 **设置 → Wolfram 笔记本 → 文档语言** 里切换；切换后对目录再运行一次 Init Math，
+未被编辑过的模板文档会换成新语言。
+
 ## 会话开始
 
 - 在当前目录或用户指定的目录工作。`tasks\` 不是必需的：任务可以放在任意目录。任务多时，
@@ -29,7 +36,7 @@
 | `data\` | 通用输入数据 |
 | `wolfram-plots\` | 会话图形（不进 git 提交） |
 | `wolfram-notebooks\` | `.nb`，仅在 `exportNotebook: true` 时 |
-| `.dsh-wolfram\` | 辅助文件：`latest.json`、`tmp/`（临时文件与 `last-console.log`）、`jobs/<id>.log`、`batch/`、状态保存 |
+| `.dsh-wolfram\` | 辅助文件：`settings.json`、`latest.json`、`tmp/`（临时文件与 `last-console.log`）、`jobs/<id>.log`、`batch/`、状态保存 |
 
 ## 工具
 

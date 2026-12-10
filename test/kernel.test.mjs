@@ -101,6 +101,7 @@ test('status reports the settings the card last wrote', async (t) => {
     idleMs: { get: () => 600_000 },
     maxRunningJobs: { get: () => 2 },
     initMath: { get: () => false },
+    docLanguage: { get: () => 'en' },
   })
   teardown(t, cleanups)
 
@@ -110,6 +111,7 @@ test('status reports the settings the card last wrote', async (t) => {
   assert.match(status.summary, /idle 10 min/)
   assert.match(status.summary, /jobs 2/)
   assert.match(status.summary, /Init Math off/)
+  assert.match(status.summary, /documents English/)
 })
 
 test('a volatile-update for the kernel drops live kernels', async (t) => {
@@ -667,6 +669,7 @@ test('wolfram_ready reports the workspace, git and environment state', async (t)
 
   const result = await tools.get('wolfram_ready').execute({}, {})
   assert.match(result.summary, /Workspace:/)
+  assert.match(result.summary, /Documents: (Chinese|English|Russian)/)
   assert.match(result.summary, /Environment: \d+\/\d+ OK/)
   assert.match(result.summary, /Git:/)
   assert.equal(typeof result.ok, 'boolean')

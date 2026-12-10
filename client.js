@@ -81,6 +81,8 @@ window.__ModuleLoader__.load({
       'settings.jobsHint': 'How many wolfram_job evaluations may run at the same time.',
       'settings.initMath': 'Show the Init Math chip',
       'settings.initMathHint': 'The chip in the composer prepares the folder for calculations. The /initmath command keeps working when the chip is hidden.',
+      'settings.docLanguage': 'Document language',
+      'settings.docLanguageHint': 'Default language of the documents /initmath and new-task create (AGENTS.md, NOTES.md, TASK.md, report.md). Each folder keeps its own choice in .dsh-wolfram/settings.json, and the setting is remembered here. Change it, then run Init Math on an existing folder to relocalize documents you have not edited.',
       'settings.language': 'Language of this page',
       'settings.languageHint': 'Only this page follows the choice; “Follow DSH” keeps the language picked in the DSH settings.',
       'settings.languageAuto': 'Follow DSH',
@@ -157,6 +159,8 @@ window.__ModuleLoader__.load({
       'settings.jobsHint': 'Сколько вычислений wolfram_job может идти одновременно.',
       'settings.initMath': 'Показывать кнопку Init Math',
       'settings.initMathHint': 'Кнопка в строке ввода готовит каталог к расчётам. Команда /initmath работает и при скрытой кнопке.',
+      'settings.docLanguage': 'Язык документов',
+      'settings.docLanguageHint': 'Язык по умолчанию для документов, которые создают /initmath и new-task (AGENTS.md, NOTES.md, TASK.md, report.md). Каждый каталог хранит свой выбор в .dsh-wolfram/settings.json, а здесь запоминается последний выбор. Смените его и запустите Init Math для существующего каталога — неотредактированные документы перепишутся.',
       'settings.language': 'Язык этой страницы',
       'settings.languageHint': 'Выбор действует только на этой странице; «Как в DSH» — язык из настроек DSH.',
       'settings.languageAuto': 'Как в DSH',
@@ -231,6 +235,8 @@ window.__ModuleLoader__.load({
       'settings.jobsHint': '同时可以运行多少个 wolfram_job 求值。',
       'settings.initMath': '显示 Init Math 按钮',
       'settings.initMathHint': '组合输入框里的按钮用于准备计算目录；隐藏按钮后 /initmath 命令仍然可用。',
+      'settings.docLanguage': '文档语言',
+      'settings.docLanguageHint': '新准备的计算目录里，/initmath 和 new-task 创建的文档（AGENTS.md、NOTES.md、TASK.md、report.md）使用的语言。每个目录把自己的选择保存在 .dsh-wolfram/settings.json，这里记住上次的选择。修改后对已有目录再运行一次 Init Math，未被编辑过的文档会换成新语言。',
       'settings.language': '本页语言',
       'settings.languageHint': '只影响这一页；选「跟随 DSH」则使用 DSH 设置里的语言。',
       'settings.languageAuto': '跟随 DSH',
@@ -545,6 +551,13 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /** Document languages name themselves, so they read the same in every UI language. */
+    const DOC_LANGUAGE_OPTIONS = [
+      { value: 'zh', label: 'settings.languageZh' },
+      { value: 'en', label: 'settings.languageEn' },
+      { value: 'ru', label: 'settings.languageRu' },
+    ]
+
     /** Fields the configuration card edits; `kind` decides the control and the saved value shape. */
     const SETTINGS_FIELDS = [
       { key: 'uiLanguage', kind: 'language', label: 'settings.language', hint: 'settings.languageHint' },
@@ -554,6 +567,7 @@ window.__ModuleLoader__.load({
       { key: 'idleMs', kind: 'number', label: 'settings.idle', hint: 'settings.idleHint' },
       { key: 'maxRunningJobs', kind: 'number', label: 'settings.jobs', hint: 'settings.jobsHint' },
       { key: 'initMath', kind: 'switch', label: 'settings.initMath', hint: 'settings.initMathHint' },
+      { key: 'docLanguage', kind: 'choice', options: DOC_LANGUAGE_OPTIONS, label: 'settings.docLanguage', hint: 'settings.docLanguageHint' },
     ]
 
     /** The language row is the first field and drives the copy of everything below it. */
@@ -631,6 +645,9 @@ window.__ModuleLoader__.load({
         if (field.kind === 'list') return Array.isArray(raw) ? raw.join(' ') : ''
         if (field.kind === 'switch') return raw !== false
         if (field.kind === 'language') return shippedLanguage(raw) ?? 'auto'
+        if (field.kind === 'choice') {
+          return field.options.some((option) => option.value === raw) ? String(raw) : field.options[0].value
+        }
         return raw === undefined || raw === null ? '' : String(raw)
       }
       const draftOf = (field) => (Object.prototype.hasOwnProperty.call(drafts, field.key) ? drafts[field.key] : current(field))
@@ -738,7 +755,18 @@ window.__ModuleLoader__.load({
               key: option.value,
               value: option.value,
             }, languageOptionText(option))))
-            : h('input', {
+            : field.kind === 'choice'
+              ? h('select', {
+                id,
+                style: CARD_STYLE.select,
+                value: String(draft),
+                disabled,
+                onChange: (event) => setDraft(field, event.target.value),
+              }, field.options.map((option) => h('option', {
+                key: option.value,
+                value: option.value,
+              }, languageOptionText(option))))
+              : h('input', {
               id,
               type: field.kind === 'number' ? 'number' : 'text',
               min: field.kind === 'number' ? 1 : undefined,
@@ -752,7 +780,7 @@ window.__ModuleLoader__.load({
         // A checkbox sits next to its label; every other control takes the line
         // below the label row, where a full-width input belongs.
         const inline = field.kind === 'switch'
-        return h('div', { key: field.key, style: CARD_STYLE.row },
+        return h('div', { key: field.key, style: CARD_STYLE.row, 'data-setting': field.key },
           h('div', { style: CARD_STYLE.head },
             h('label', {
               htmlFor: id,
