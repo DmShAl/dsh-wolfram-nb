@@ -20,7 +20,9 @@
   русский, [README.en.md](README.en.md) — английский; установка — [INSTALL.md](INSTALL.md) /
   [INSTALL.ru.md](INSTALL.ru.md), выпуск версий — [RELEASING.md](RELEASING.md) /
   [RELEASING.ru.md](RELEASING.ru.md). Язык интерфейса плагина берётся из настроек DSH
-  (словари `en`/`ru`/`zh` в `client.js`, метаданные в `locale/*.json`).
+  (словари `en`/`ru`/`zh` в `client.js`, метаданные в `locale/*.json`); у страницы
+  настроек есть собственный пункт языка (ключ `uiLanguage`: `auto` — как в DSH, либо
+  фиксированный `zh`/`en`/`ru`, только для этой страницы).
 
 ## Mathematica
 

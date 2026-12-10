@@ -149,6 +149,8 @@ export const Config = Schema === null
     idleMs: Schema.natural().default(DEFAULT_IDLE_MS).volatile(),
     maxRunningJobs: Schema.natural().default(DEFAULT_MAX_RUNNING_JOBS).volatile(),
     initMath: Schema.boolean().default(true).volatile(),
+    // Language of the plugin's Settings page: "auto" follows the DSH locale.
+    uiLanguage: Schema.union(['auto', 'zh', 'en', 'ru']).default('auto').volatile(),
   })
 
 function asciiJson(value) {

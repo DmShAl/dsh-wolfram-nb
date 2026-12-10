@@ -20,7 +20,8 @@
   [README.en.md](README.en.md) —— 英文；安装 —— [INSTALL.md](INSTALL.md) /
   [INSTALL.ru.md](INSTALL.ru.md)，发布 —— [RELEASING.md](RELEASING.md) /
   [RELEASING.ru.md](RELEASING.ru.md)。插件界面语言取自 DSH 设置
-  （`client.js` 中的 `en`/`ru`/`zh` 词典，元数据在 `locale/*.json`）。
+  （`client.js` 中的 `en`/`ru`/`zh` 词典，元数据在 `locale/*.json`）；设置页另有自己的
+  语言项（配置键 `uiLanguage`：`auto` 随 DSH，或固定 `zh`/`en`/`ru`，只作用于设置页）。
 
 ## Mathematica
 

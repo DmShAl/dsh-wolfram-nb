@@ -101,7 +101,12 @@ function makeContext(options = {}) {
   const ctx = {
     effect(fn) { const cleanup = fn(); return cleanup },
     get() { return undefined },
-    locale: { register(ns, dicts) { dictionaries = dicts }, bind: () => (key) => key },
+    locale: {
+      register(ns, dicts) { dictionaries = dicts },
+      bind: () => (key) => key,
+      getSnapshot: () => ({ active: options.locale ?? 'en', revision: 0, locales: [] }),
+      subscribe: () => () => {},
+    },
     sidebarRightTabs: { register() {} },
     sidebarRight: {},
     remote: {
@@ -197,7 +202,7 @@ test('the card reports a Host that serves no form', () => {
   const form = fakeForm({ initMath: true })
   form.state.status = 'unavailable'
   form.state.value = undefined
-  const { ctx, slots } = makeContext({ configForms: { get: () => form } })
+  const { ctx, slots, dictionaries } = makeContext({ configForms: { get: () => form } })
   mod.apply(ctx)
 
   const section = slots.find((entry) => entry.spec.name === 'settings.section')
@@ -216,18 +221,18 @@ test('the card reports a Host that serves no form', () => {
     }
   }
   walk(card)
-  assert.ok(labels.includes('settings.unavailable'), 'the notice should name the missing form')
+  assert.ok(labels.includes(dictionaries().en['settings.unavailable']), 'the notice should name the missing form')
 })
 
 test('Settings gets its own page for the configuration card', () => {
   const { mod } = loadClient()
   const form = fakeForm({ initMath: true, timeoutMs: 180000 })
-  const { ctx, slots } = makeContext({ configForms: { get: () => form } })
+  const { ctx, slots, dictionaries } = makeContext({ configForms: { get: () => form } })
   mod.apply(ctx)
 
   const section = slots.find((entry) => entry.spec.name === 'settings.section')
   assert.ok(section !== undefined, "no Settings page was registered")
-  assert.equal(section.spec.label(), 'settings.nav')
+  assert.equal(section.spec.label(), dictionaries().en['settings.nav'])
   assert.ok(Number.isFinite(section.spec.order))
 
   const page = section.component({})
@@ -251,9 +256,25 @@ test('Settings gets its own page for the configuration card', () => {
     inputs.map((node) => node.props.id).sort(),
     ['kernel', 'kernelArgs', 'timeoutMs', 'idleMs', 'maxRunningJobs'].map((key) => `dsw-wl-setting-${key}`).sort(),
   )
+  const selects = flat.filter((node) => node.type === "select")
+  assert.equal(selects.length, 1, 'the language row needs a select')
+  assert.equal(selects[0].props.id, 'dsw-wl-setting-uiLanguage')
+  assert.equal(selects[0].props.value, 'auto')
+  assert.deepEqual(
+    selects[0].children.flat().map((option) => option.props.value),
+    ['auto', 'zh', 'en', 'ru'],
+  )
   const switches = flat.filter((node) => node.type === "input" && node.props.type === "checkbox")
   assert.equal(switches.length, 1)
   assert.equal(switches[0].props.checked, true)
+  // The switch shares the label row: a checkbox below a full-width label ends
+  // up on a line of its own.
+  const switchLabel = flat.find((node) => node.type === "label" && node.props.htmlFor === 'dsw-wl-setting-initMath')
+  assert.ok(switchLabel !== undefined, 'the switch row has no label')
+  assert.equal(switchLabel.props.style.display, 'flex')
+  const holder = switchLabel.children.find((child) => child !== null && typeof child === 'object' && child.type === 'span')
+  assert.ok(holder !== undefined, 'the switch is not drawn next to its label')
+  assert.equal(holder.children[0], switches[0])
   const save = flat.find((node) => node.type === "button" && node.props.disabled === true)
   assert.ok(save !== undefined, 'the card starts with nothing to save')
 
@@ -263,4 +284,37 @@ test('Settings gets its own page for the configuration card', () => {
   const glyph = icon.component({ size: 16, active: true })
   assert.equal(glyph.type, 'svg')
   assert.equal(glyph.props.width, 16)
+})
+
+test('the language row drives the copy of this page only', () => {
+  const { mod } = loadClient()
+  const form = fakeForm({ initMath: true, uiLanguage: 'ru' })
+  const { ctx, slots, dictionaries } = makeContext({ configForms: { get: () => form } })
+  mod.apply(ctx)
+
+  const section = slots.find((entry) => entry.spec.name === 'settings.section')
+  assert.equal(section.spec.label(), dictionaries().ru['settings.nav'])
+
+  const cardElement = section.component({}).children[0]
+  const card = cardElement.type(cardElement.props)
+  const texts = []
+  const walk = (node) => {
+    if (typeof node === "string") { texts.push(node); return }
+    if (node === null || node === undefined || typeof node !== "object") return
+    if (Array.isArray(node)) { for (const child of node) walk(child); return }
+    walk(node.children)
+  }
+  walk(card)
+  assert.ok(texts.includes(dictionaries().ru['settings.language']), 'the card should be in Russian')
+  assert.ok(!texts.includes(dictionaries().zh['settings.initMath']), 'the card must not stay in Chinese')
+})
+
+test('"auto" makes the page follow the DSH language', () => {
+  const { mod } = loadClient()
+  const form = fakeForm({ initMath: true, uiLanguage: 'auto' })
+  const { ctx, slots, dictionaries } = makeContext({ locale: 'zh-CN', configForms: { get: () => form } })
+  mod.apply(ctx)
+
+  const section = slots.find((entry) => entry.spec.name === 'settings.section')
+  assert.equal(section.spec.label(), dictionaries().zh['settings.nav'])
 })

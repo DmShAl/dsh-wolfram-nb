@@ -81,6 +81,12 @@ window.__ModuleLoader__.load({
       'settings.jobsHint': 'How many wolfram_job evaluations may run at the same time.',
       'settings.initMath': 'Show the Init Math chip',
       'settings.initMathHint': 'The chip in the composer prepares the folder for calculations. The /initmath command keeps working when the chip is hidden.',
+      'settings.language': 'Language of this page',
+      'settings.languageHint': 'Only this page follows the choice; “Follow DSH” keeps the language picked in the DSH settings.',
+      'settings.languageAuto': 'Follow DSH',
+      'settings.languageZh': 'Chinese',
+      'settings.languageEn': 'English',
+      'settings.languageRu': 'Russian',
       'settings.overridden': 'Overridden',
       'settings.reset': 'Reset',
       'settings.save': 'Save',
@@ -151,6 +157,12 @@ window.__ModuleLoader__.load({
       'settings.jobsHint': 'Сколько вычислений wolfram_job может идти одновременно.',
       'settings.initMath': 'Показывать кнопку Init Math',
       'settings.initMathHint': 'Кнопка в строке ввода готовит каталог к расчётам. Команда /initmath работает и при скрытой кнопке.',
+      'settings.language': 'Язык этой страницы',
+      'settings.languageHint': 'Выбор действует только на этой странице; «Как в DSH» — язык из настроек DSH.',
+      'settings.languageAuto': 'Как в DSH',
+      'settings.languageZh': 'Китайский',
+      'settings.languageEn': 'Английский',
+      'settings.languageRu': 'Русский',
       'settings.overridden': 'Переопределено',
       'settings.reset': 'Сбросить',
       'settings.save': 'Сохранить',
@@ -219,6 +231,12 @@ window.__ModuleLoader__.load({
       'settings.jobsHint': '同时可以运行多少个 wolfram_job 求值。',
       'settings.initMath': '显示 Init Math 按钮',
       'settings.initMathHint': '组合输入框里的按钮用于准备计算目录；隐藏按钮后 /initmath 命令仍然可用。',
+      'settings.language': '本页语言',
+      'settings.languageHint': '只影响这一页；选「跟随 DSH」则使用 DSH 设置里的语言。',
+      'settings.languageAuto': '跟随 DSH',
+      'settings.languageZh': '中文',
+      'settings.languageEn': '英文',
+      'settings.languageRu': '俄文',
       'settings.overridden': '已覆盖',
       'settings.reset': '重置',
       'settings.save': '保存',
@@ -227,6 +245,103 @@ window.__ModuleLoader__.load({
       'settings.failed': '无法保存配置。',
       'settings.conflict': '配置已在别处改过，请重新打开这一页再试。',
       'settings.invalid': '每个数值都必须是正整数。',
+    }
+
+    /**
+     * The Settings page carries its own language switch, so the three
+     * dictionaries above are also the source for a translate function that does
+     * not go through `ctx.locale`: the page can show English while the rest of
+     * the GUI stays in the DSH language. "auto" (the default) follows DSH.
+     */
+    const DICTS = { en, ru, zh }
+    const TRANSLATORS = new Map()
+
+    /** Translate for one shipped language; a key missing there falls back to English. */
+    function translatorOf(language) {
+      const cached = TRANSLATORS.get(language)
+      if (cached !== undefined) return cached
+      const dict = Object.prototype.hasOwnProperty.call(DICTS, language) ? DICTS[language] : en
+      const translate = (key, params) => {
+        const template = Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : (en[key] ?? key)
+        if (params === undefined || params === null) return template
+        return String(template).replace(/\{(\w+)\}/g, (match, name) => (
+          Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match
+        ))
+      }
+      TRANSLATORS.set(language, translate)
+      return translate
+    }
+
+    /** A shipped language id, or null for anything else — "auto" included. */
+    function shippedLanguage(value) {
+      const id = typeof value === 'string' ? value.trim().toLowerCase() : ''
+      return Object.prototype.hasOwnProperty.call(DICTS, id) ? id : null
+    }
+
+    /** An explicit page language wins; "auto" resolves the DSH locale, then English. */
+    function resolveLanguage(preference, system) {
+      const explicit = shippedLanguage(preference)
+      if (explicit !== null) return explicit
+      const active = String(system ?? '').toLowerCase()
+      return shippedLanguage(active) ?? shippedLanguage(active.split('-')[0]) ?? 'en'
+    }
+
+    // One notifier for the two inputs of the page language: the plugin setting
+    // and the DSH locale. The card subscribes, a change is visible immediately.
+    let languagePreference = 'auto'
+    let systemLanguage = 'en'
+    const languageListeners = new Set()
+
+    function pageLanguage() {
+      return resolveLanguage(languagePreference, systemLanguage)
+    }
+
+    /** Translate a Settings-page string in the page language. */
+    function pageT(key, params) {
+      return translatorOf(pageLanguage())(key, params)
+    }
+
+    function notifyLanguage() {
+      for (const listener of [...languageListeners]) {
+        try {
+          listener()
+        } catch (error) {
+          console.error('wolfram notebook: language listener failed', error)
+        }
+      }
+      if (typeof pageLanguageChanged === 'function') pageLanguageChanged()
+    }
+
+    function setLanguagePreference(next) {
+      const value = shippedLanguage(next) ?? 'auto'
+      if (value === languagePreference) return
+      languagePreference = value
+      notifyLanguage()
+    }
+
+    function setSystemLanguage(next) {
+      const value = String(next ?? 'en').toLowerCase()
+      if (value === systemLanguage) return
+      systemLanguage = value
+      notifyLanguage()
+    }
+
+    /**
+     * Set by `apply`: re-registers the dictionaries so locale-bound surfaces —
+     * the Settings navigation row, whose label is read on a locale revision —
+     * pick up the new page language without a reload.
+     */
+    let pageLanguageChanged = null
+
+    /** Re-render a component whenever the page language changes. */
+    function useLanguage() {
+      const [revision, setRevision] = React.useState(0)
+      React.useEffect(() => {
+        const listener = () => setRevision((value) => value + 1)
+        languageListeners.add(listener)
+        return () => { languageListeners.delete(listener) }
+      }, [])
+      return revision
     }
 
     const CSS = `
@@ -432,12 +547,22 @@ window.__ModuleLoader__.load({
 
     /** Fields the configuration card edits; `kind` decides the control and the saved value shape. */
     const SETTINGS_FIELDS = [
+      { key: 'uiLanguage', kind: 'language', label: 'settings.language', hint: 'settings.languageHint' },
       { key: 'kernel', kind: 'text', label: 'settings.kernel', hint: 'settings.kernelHint' },
       { key: 'kernelArgs', kind: 'list', label: 'settings.args', hint: 'settings.argsHint' },
       { key: 'timeoutMs', kind: 'number', label: 'settings.timeout', hint: 'settings.timeoutHint' },
       { key: 'idleMs', kind: 'number', label: 'settings.idle', hint: 'settings.idleHint' },
       { key: 'maxRunningJobs', kind: 'number', label: 'settings.jobs', hint: 'settings.jobsHint' },
       { key: 'initMath', kind: 'switch', label: 'settings.initMath', hint: 'settings.initMathHint' },
+    ]
+
+    /** The language row is the first field and drives the copy of everything below it. */
+    const LANGUAGE_FIELD = SETTINGS_FIELDS[0]
+    const LANGUAGE_OPTIONS = [
+      { value: 'auto', label: 'settings.languageAuto' },
+      { value: 'zh', label: 'settings.languageZh' },
+      { value: 'en', label: 'settings.languageEn' },
+      { value: 'ru', label: 'settings.languageRu' },
     ]
 
     const CARD_STYLE = {
@@ -447,9 +572,15 @@ window.__ModuleLoader__.load({
       row: { display: 'flex', flexDirection: 'column', gap: '4px', padding: '10px 0', borderTop: '0.5px solid var(--dsw-alias-border-l1)' },
       head: { display: 'flex', alignItems: 'center', gap: '8px' },
       label: { flex: 1, minWidth: 0, fontSize: '13px', fontWeight: 500 },
+      // A switch is drawn on the label row, right after its text, so it does not
+      // fall onto a line of its own below a full-width label.
+      labelInline: { flex: 1, minWidth: 0, fontSize: '13px', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '10px' },
+      switchSlot: { flex: 'none', display: 'inline-flex', alignItems: 'center', margin: 0 },
+      checkbox: { flex: 'none', width: '15px', height: '15px', margin: 0, accentColor: 'var(--dsw-alias-brand-primary)', cursor: 'pointer' },
       badge: { flex: 'none', fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)', border: '0.5px solid var(--dsw-alias-border-l2)', borderRadius: '999px', padding: '0 6px' },
       hint: { margin: 0, color: 'var(--dsw-alias-label-tertiary)', fontSize: '11.5px', lineHeight: 1.5 },
       input: { boxSizing: 'border-box', width: '100%', border: '0.5px solid var(--dsw-alias-border-l2)', borderRadius: '7px', background: 'var(--dsw-alias-bg-base)', color: 'inherit', font: 'inherit', fontSize: '12.5px', lineHeight: 1.4, padding: '6px 8px' },
+      select: { boxSizing: 'border-box', width: '224px', maxWidth: '100%', border: '0.5px solid var(--dsw-alias-border-l2)', borderRadius: '7px', background: 'var(--dsw-alias-bg-base)', color: 'inherit', font: 'inherit', fontSize: '12.5px', lineHeight: 1.4, padding: '6px 8px' },
       switchRow: { display: 'flex', alignItems: 'center', gap: '8px' },
       footer: { display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '12px', borderTop: '0.5px solid var(--dsw-alias-border-l1)' },
       save: { flex: 'none', appearance: 'none', border: 0, borderRadius: '8px', background: 'var(--dsw-alias-label-primary)', color: 'var(--dsw-alias-bg-layer-2)', font: 'inherit', fontSize: '12.5px', lineHeight: 1, padding: '8px 14px', cursor: 'pointer' },
@@ -483,12 +614,15 @@ window.__ModuleLoader__.load({
      * `mutate`, so every field keeps its own revision guard; a write the Host
      * refuses (the configuration changed elsewhere) is shown, not retried.
      */
-    function SettingsCard({ form, t }) {
+    function SettingsCard({ form }) {
       const snapshot = useSnapshot(form)
       const [drafts, setDrafts] = React.useState({})
       const [busy, setBusy] = React.useState(false)
       const [notice, setNotice] = React.useState('')
       const [failure, setFailure] = React.useState('')
+      // The page language is the card's own; a draft switch previews it at once,
+      // the saved value reaches the rest of the page on the next render.
+      useLanguage()
       const value = snapshot?.value ?? {}
       const overridden = snapshot?.user ?? {}
       const writable = snapshot?.status === 'ready' && snapshot.writable === true
@@ -496,10 +630,12 @@ window.__ModuleLoader__.load({
         const raw = value[field.key]
         if (field.kind === 'list') return Array.isArray(raw) ? raw.join(' ') : ''
         if (field.kind === 'switch') return raw !== false
+        if (field.kind === 'language') return shippedLanguage(raw) ?? 'auto'
         return raw === undefined || raw === null ? '' : String(raw)
       }
       const draftOf = (field) => (Object.prototype.hasOwnProperty.call(drafts, field.key) ? drafts[field.key] : current(field))
       const setDraft = (field, next) => setDrafts((previous) => ({ ...previous, [field.key]: next }))
+      const t = translatorOf(resolveLanguage(draftOf(LANGUAGE_FIELD), systemLanguage))
       const isOverridden = (field) => Object.prototype.hasOwnProperty.call(overridden, field.key)
       const dirty = SETTINGS_FIELDS.filter((field) => draftOf(field) !== current(field))
       const noticeText = snapshot === null
@@ -553,6 +689,11 @@ window.__ModuleLoader__.load({
         }
       }
 
+      /** A language names itself; "auto" is described in the page language. */
+      const languageOptionText = (option) => (
+        option.value === 'auto' ? t(option.label) : translatorOf(option.value)(option.label)
+      )
+
       const reset = async (field) => {
         if (!writable || busy) return
         setBusy(true)
@@ -576,28 +717,47 @@ window.__ModuleLoader__.load({
       const rows = SETTINGS_FIELDS.map((field) => {
         const draft = draftOf(field)
         const disabled = !writable || busy
+        const id = `dsw-wl-setting-${field.key}`
         const control = field.kind === 'switch'
           ? h('input', {
-            id: `dsw-wl-setting-${field.key}`,
+            id,
             type: 'checkbox',
             checked: draft === true,
             disabled,
+            style: CARD_STYLE.checkbox,
             onChange: (event) => setDraft(field, event.target.checked === true),
           })
-          : h('input', {
-            id: `dsw-wl-setting-${field.key}`,
-            type: field.kind === 'number' ? 'number' : 'text',
-            min: field.kind === 'number' ? 1 : undefined,
-            step: field.kind === 'number' ? 1 : undefined,
-            spellCheck: false,
-            style: CARD_STYLE.input,
-            value: String(draft),
-            disabled,
-            onChange: (event) => setDraft(field, event.target.value),
-          })
+          : field.kind === 'language'
+            ? h('select', {
+              id,
+              style: CARD_STYLE.select,
+              value: String(draft),
+              disabled,
+              onChange: (event) => setDraft(field, event.target.value),
+            }, LANGUAGE_OPTIONS.map((option) => h('option', {
+              key: option.value,
+              value: option.value,
+            }, languageOptionText(option))))
+            : h('input', {
+              id,
+              type: field.kind === 'number' ? 'number' : 'text',
+              min: field.kind === 'number' ? 1 : undefined,
+              step: field.kind === 'number' ? 1 : undefined,
+              spellCheck: false,
+              style: CARD_STYLE.input,
+              value: String(draft),
+              disabled,
+              onChange: (event) => setDraft(field, event.target.value),
+            })
+        // A checkbox sits next to its label; every other control takes the line
+        // below the label row, where a full-width input belongs.
+        const inline = field.kind === 'switch'
         return h('div', { key: field.key, style: CARD_STYLE.row },
           h('div', { style: CARD_STYLE.head },
-            h('label', { htmlFor: `dsw-wl-setting-${field.key}`, style: CARD_STYLE.label }, t(field.label)),
+            h('label', {
+              htmlFor: id,
+              style: inline ? CARD_STYLE.labelInline : CARD_STYLE.label,
+            }, t(field.label), inline ? h('span', { style: CARD_STYLE.switchSlot }, control) : null),
             isOverridden(field) ? h('span', { style: CARD_STYLE.badge }, t('settings.overridden')) : null,
             isOverridden(field)
               ? h('button', {
@@ -607,7 +767,7 @@ window.__ModuleLoader__.load({
                 onClick: () => { void reset(field) },
               }, t('settings.reset'))
               : null),
-          control,
+          inline ? null : control,
           h('p', { style: CARD_STYLE.hint }, t(field.hint)))
       })
 
@@ -1143,7 +1303,31 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'remote', 'remote.workspaceFiles', 'remote.commands'],
       apply(ctx) {
         const t = ctx.locale.bind(NS)
-        ctx.effect(() => ctx.locale.register(NS, { en, ru, zh }), 'wolfram notebook: dictionaries')
+        /** Re-registering bumps the locale revision, which redraws locale-bound surfaces such as the Settings navigation row. */
+        let disposeDictionaries = null
+        const publishDictionaries = () => {
+          if (typeof disposeDictionaries === 'function') disposeDictionaries()
+          disposeDictionaries = ctx.locale.register(NS, { en, ru, zh }) ?? null
+        }
+        ctx.effect(() => {
+          publishDictionaries()
+          return () => {
+            if (typeof disposeDictionaries === 'function') disposeDictionaries()
+            disposeDictionaries = null
+            pageLanguageChanged = null
+          }
+        }, 'wolfram notebook: dictionaries')
+        pageLanguageChanged = publishDictionaries
+        // The page language follows the DSH locale in "auto" mode, and the DSH
+        // locale may change while the page is open.
+        const readSystemLanguage = () => {
+          const snapshot = typeof ctx.locale.getSnapshot === 'function' ? ctx.locale.getSnapshot() : null
+          setSystemLanguage(snapshot?.active)
+        }
+        readSystemLanguage()
+        if (typeof ctx.locale.subscribe === 'function') {
+          ctx.effect(() => ctx.locale.subscribe(readSystemLanguage), 'wolfram notebook: system language')
+        }
         ctx.effect(() => ctx.sidebarRightTabs.register({
           id: TAB_ID,
           kind: KIND,
@@ -1187,13 +1371,23 @@ window.__ModuleLoader__.load({
           ctx.inject(['configForms'], (scoped) => {
             const form = scoped.configForms.get(SETTINGS_ENTRY)
             settingsForm = form
+            // The page language is the plugin's own setting, so the site of the
+            // copy (the navigation row and the card) reads this form directly.
+            const readConfiguredLanguage = () => {
+              const snapshot = typeof form?.getSnapshot === 'function' ? form.getSnapshot() : null
+              setLanguagePreference(snapshot?.value?.uiLanguage)
+            }
+            readConfiguredLanguage()
+            if (typeof form?.subscribe === 'function') {
+              ctx.effect(() => form.subscribe(readConfiguredLanguage), 'wolfram notebook: configured language')
+            }
             ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
               name: 'settings.section',
               id: SECTION_ID,
               order: 70,
-              label: () => t('settings.nav'),
+              label: () => pageT('settings.nav'),
               locale: NS,
-            }, () => h('div', { style: CARD_STYLE.page }, h(SettingsCard, { form, t })))), 'wolfram notebook: settings section')
+            }, () => h('div', { style: CARD_STYLE.page }, h(SettingsCard, { form })))), 'wolfram notebook: settings section')
             ctx.effect(() => ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
               name: 'settings.section.icon',
               id: SECTION_ID,

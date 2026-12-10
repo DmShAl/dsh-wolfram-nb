@@ -198,6 +198,7 @@ profile's override layer and applies live, with no DSH restart:
 
 | Card field | How it applies |
 |---|---|
+| "Language of this page" | Switches the copy of this card and its Settings navigation row only (Follow DSH / Chinese / English / Russian); saved with the other fields |
 | Kernel path, kernel arguments | Live kernels are dropped at once; the next call starts a kernel with the new values |
 | Evaluation timeout, idle shutdown, parallel jobs | The next call or the next job takes the new value |
 | "Show the Init Math chip" | The composer chip is hidden or restored immediately; the `/initmath` command keeps working either way |
