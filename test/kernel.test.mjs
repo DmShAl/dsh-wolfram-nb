@@ -16,17 +16,19 @@ import { initMathWorkspace, isInsideRepository, checkEnvironment, initGitReposit
 function makeHarness(config = {}) {
   const tools = new Map()
   const cleanups = []
+  const handlers = new Map()
   const ctx = {
     effect(fn) {
       const cleanup = fn()
       if (typeof cleanup === 'function') cleanups.push(cleanup)
     },
     get() { return undefined },
+    on(event, handler) { handlers.set(event, handler) },
     tools: { register(tool) { tools.set(tool.name, tool) } },
     workingDirectory: { ensure: async () => process.cwd() },
   }
   apply(ctx, config)
-  return { tools, cleanups }
+  return { tools, cleanups, handlers }
 }
 
 function teardown(t, cleanups) {
@@ -90,6 +92,35 @@ test('status reports the bridge version and evaluation counters', async (t) => {
 
   assert.match(status.summary, /bridge: 1\.3\.5/)
   assert.match(status.summary, /Evaluations: 1/)
+})
+
+test('status reports the settings the card last wrote', async (t) => {
+  // The Settings card hands over volatile wrappers, not plain values.
+  const { tools, cleanups, handlers } = makeHarness({
+    timeoutMs: { get: () => 45_000 },
+    idleMs: { get: () => 600_000 },
+    maxRunningJobs: { get: () => 2 },
+    initMath: { get: () => false },
+  })
+  teardown(t, cleanups)
+
+  assert.ok(handlers.has('loader/volatile-update'), 'no volatile-update listener was registered')
+  const status = await tools.get('wolfram_notebook').execute({ action: 'status' }, {})
+  assert.match(status.summary, /timeout 45 s/)
+  assert.match(status.summary, /idle 10 min/)
+  assert.match(status.summary, /jobs 2/)
+  assert.match(status.summary, /Init Math off/)
+})
+
+test('a volatile-update for the kernel drops live kernels', async (t) => {
+  const { cleanups, handlers } = makeHarness({ timeoutMs: 60_000, kernelArgs: ['-pacletreadonly'] })
+  teardown(t, cleanups)
+
+  const handler = handlers.get('loader/volatile-update')
+  assert.equal(typeof handler, 'function')
+  // No kernel has started in this harness, so the listener must be a no-op.
+  handler([['initMath']])
+  handler([['kernelArgs']])
 })
 
 async function waitForJob(jobTool, id, timeoutMs = 30_000) {

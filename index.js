@@ -8,7 +8,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, basename, isAbsolute, join, relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { resolveKernel } from './kernel-discovery.js'
 import { initMathWorkspace, isInsideRepository, checkEnvironment, initGitRepository, gitSnapshot, gitState } from './scaffold.js'
 
@@ -52,6 +52,104 @@ const JOB_TTL_MS = 60 * 60_000
 const LIVE_KERNELS = new Set()
 const DEFAULT_IDLE_MS = 30 * 60_000
 const START_TIMEOUT_MS = 90_000
+
+
+/**
+ * `@deepseek-ai/schemastery` belongs to the Host, so it is loaded from the Host's
+ * own installation. The bare specifier works only when this package sits inside
+ * the profile's node_modules: the development install links the checkout, and
+ * Node loads that module graph by real path, where no node_modules exists.
+ *
+ * The search therefore starts from the anchors a running Host can offer — the
+ * bootstrap entry, the executable, the working directory, the DSH_* variables
+ * and the desktop layout under \`resources/app/dsh\` — and walks upwards. Without
+ * the schema the tools run unchanged and the settings page is not served.
+ */
+const SCHEMA_PACKAGE = '@deepseek-ai/schemastery'
+
+/** Directories that anchor the search for the Host's node_modules. */
+function schemaSearchRoots() {
+  const roots = []
+  const addDir = (value) => {
+    if (typeof value !== 'string' || value.trim() === '') return
+    roots.push(resolve(value))
+  }
+  const addFile = (value) => {
+    if (typeof value !== 'string' || value.trim() === '') return
+    roots.push(dirname(resolve(value)))
+  }
+  addFile(process.argv[1] ?? '')
+  addFile(process.execPath)
+  addFile(fileURLToPath(import.meta.url))
+  for (const envName of ['DSH_INSTALL_DIR', 'DSH_RUNTIME']) addDir(process.env[envName] ?? '')
+  addDir(process.cwd())
+  // A desktop install keeps the Host below one of these directories.
+  for (const base of [dirname(process.execPath), process.cwd()]) {
+    for (const suffix of ['resources/app/dsh', 'resources/app', 'app/dsh', 'app']) {
+      addDir(join(base, suffix))
+    }
+  }
+  return roots
+}
+
+async function loadSchemaPackage() {
+  try {
+    const direct = await import(SCHEMA_PACKAGE)
+    const schema = direct?.default ?? direct
+    if (typeof schema?.object === 'function') return schema
+  } catch {
+    /* a linked checkout has no node_modules to resolve the specifier from */
+  }
+  const seen = new Set()
+  for (const root of schemaSearchRoots()) {
+    let dir = root
+    for (let depth = 0; depth < 8; depth += 1) {
+      const packageDir = join(dir, 'node_modules', ...SCHEMA_PACKAGE.split('/'))
+      if (!seen.has(packageDir) && existsSync(join(packageDir, 'package.json'))) {
+        seen.add(packageDir)
+        for (const entry of ['lib/index.mjs', 'lib/index.cjs']) {
+          const file = join(packageDir, entry)
+          if (!existsSync(file)) continue
+          try {
+            const loaded = await import(pathToFileURL(file).href)
+            const schema = loaded?.default ?? loaded
+            if (typeof schema?.object === 'function') return schema
+          } catch {
+            /* try the other build of the same package */
+          }
+        }
+      }
+      const parent = dirname(dir)
+      if (parent === dir) break
+      dir = parent
+    }
+  }
+  return null
+}
+
+/**
+ * Live settings the configuration page edits. Every field is `.volatile()`, so
+ * a write from the page reaches this module without remounting the plugin, and
+ * `.default()` comes first: it fixes the value type before the wrapper is made
+ * (`Volatile<number>`, not `Volatile<number | undefined>`).
+ *
+ * `Schema` comes from the Host installation, not from this package: a linked
+ * checkout (the development install) has no node_modules of its own, and Node
+ * resolves the module graph by real path. Without the schema the tools run
+ * unchanged and the settings page is not served.
+ */
+const Schema = await loadSchemaPackage()
+
+export const Config = Schema === null
+  ? undefined
+  : Schema.object({
+    kernel: Schema.string().default('').volatile(),
+    kernelArgs: Schema.array(Schema.string()).default([]).volatile(),
+    timeoutMs: Schema.natural().default(DEFAULT_TIMEOUT_MS).volatile(),
+    idleMs: Schema.natural().default(DEFAULT_IDLE_MS).volatile(),
+    maxRunningJobs: Schema.natural().default(DEFAULT_MAX_RUNNING_JOBS).volatile(),
+    initMath: Schema.boolean().default(true).volatile(),
+  })
 
 function asciiJson(value) {
   return JSON.stringify(value).replace(/[\u007f-\uffff]/g, code =>
@@ -554,15 +652,36 @@ export function apply(ctx, config = {}) {
     })
   }
 
-  const configuredKernel = config?.kernel ?? ''
-  const kernelArgs = Array.isArray(config?.kernelArgs)
-    ? config.kernelArgs.filter((arg) => typeof arg === 'string' && arg.trim() !== '')
-    : []
-  const maxRunningJobs = Number.isFinite(config?.maxRunningJobs) && config.maxRunningJobs > 0
-    ? Math.floor(config.maxRunningJobs)
-    : DEFAULT_MAX_RUNNING_JOBS
-  const timeoutMs = Number.isFinite(config?.timeoutMs) ? config.timeoutMs : DEFAULT_TIMEOUT_MS
-  const idleMs = Number.isFinite(config?.idleMs) ? config.idleMs : DEFAULT_IDLE_MS
+  /**
+   * A field declared `.volatile()` in `Config` reaches `apply` as a live
+   * wrapper, so every read below happens at use time: the Settings card can
+   * change it without remounting the plugin. A plain value (repository tests,
+   * a Host without the settings service) is read as it is.
+   */
+  const settingValue = (field) => (
+    field !== null && typeof field === 'object' && typeof field.get === 'function' ? field.get() : field
+  )
+  const settingText = (field, fallback) => {
+    const value = settingValue(field)
+    return typeof value === 'string' && value.trim() !== '' ? value.trim() : fallback
+  }
+  const settingNumber = (field, fallback) => {
+    const value = Number(settingValue(field))
+    return Number.isFinite(value) && value > 0 ? value : fallback
+  }
+  const settingList = (field) => {
+    const value = settingValue(field)
+    return Array.isArray(value)
+      ? value.filter((item) => typeof item === 'string' && item.trim() !== '')
+      : []
+  }
+
+  const configuredKernel = () => settingText(config?.kernel, '')
+  const kernelArgs = () => settingList(config?.kernelArgs)
+  const maxRunningJobs = () => Math.floor(settingNumber(config?.maxRunningJobs, DEFAULT_MAX_RUNNING_JOBS))
+  const timeoutMs = () => settingNumber(config?.timeoutMs, DEFAULT_TIMEOUT_MS)
+  const idleMs = () => settingNumber(config?.idleMs, DEFAULT_IDLE_MS)
+  const initMathEnabled = () => settingValue(config?.initMath) !== false
 
   const disposeKernel = (key) => {
     const kernel = registry.get(key)
@@ -574,7 +693,7 @@ export function apply(ctx, config = {}) {
   const kernelFor = (key, options) => {
     let kernel = registry.get(key)
     if (kernel === undefined) {
-      kernel = new WolframKernel({ ...options, timeoutMs })
+      kernel = new WolframKernel({ ...options, timeoutMs: timeoutMs() })
       registry.set(key, kernel)
     }
     return kernel
@@ -583,9 +702,27 @@ export function apply(ctx, config = {}) {
   let resolvedKernel
   const kernelInfo = () => {
     if (resolvedKernel === undefined) {
-      resolvedKernel = resolveKernel({ configured: configuredKernel })
+      resolvedKernel = resolveKernel({ configured: configuredKernel() })
     }
     return resolvedKernel
+  }
+
+  /**
+   * The Settings card edits `kernel` and `kernelArgs` live, but a running
+   * `math.exe` keeps the executable and arguments it was started with, so a
+   * change strands every live kernel on the old ones: drop them and let the
+   * next evaluation start a kernel from the new values.
+   */
+  if (typeof ctx.on === 'function') {
+    ctx.on('loader/volatile-update', (paths) => {
+      const changed = new Set(
+        (Array.isArray(paths) ? paths : [])
+          .map((path) => (Array.isArray(path) ? path.join('.') : String(path))),
+      )
+      if (!changed.has('kernel') && !changed.has('kernelArgs')) return
+      resolvedKernel = undefined
+      for (const key of [...registry.keys()]) disposeKernel(key)
+    })
   }
 
   const kernelContext = async (exec) => {
@@ -622,14 +759,14 @@ export function apply(ctx, config = {}) {
   const evaluateRequest = async (context, request, options = {}) => {
     const kernel = kernelFor(context.sessionId, {
       kernelPath: kernelInfo().path,
-      kernelArgs,
+      kernelArgs: kernelArgs(),
       cwd: context.cwd,
       tmpDir: context.tmpDir,
     })
     const perCallTimeout = Number(options.timeoutMs)
     const effectiveTimeout = Number.isFinite(perCallTimeout) && perCallTimeout > 0
       ? perCallTimeout
-      : timeoutMs
+      : timeoutMs()
     try {
       return await kernel.evaluate(request, { signal: context.signal, timeoutMs: effectiveTimeout })
     } catch (error) {
@@ -919,9 +1056,11 @@ export function apply(ctx, config = {}) {
           : ` Args: ${kernel.kernelArgs.length === 0 ? 'none' : kernel.kernelArgs.join(' ')}. Timeout: ${Math.round(kernel.timeoutMs / 1000)} s.`
         const mismatch = kernel?.bridgeMismatch ? ` (version mismatch allowed: ${kernel.bridgeMismatch})` : ''
         const bridge = ` Plugin ${PLUGIN_VERSION}, bridge: ${kernel?.bridgeVersion ?? 'n/a'}${mismatch} (Mathematica ${kernel?.kernelVersion ?? 'n/a'}). Evaluations: ${stats.evaluations}, timeouts: ${stats.timeouts}, restarts: ${stats.restarts}.`
+        // Live values, so the answer shows what the configuration card last wrote.
+        const settings = ` Settings: timeout ${Math.round(timeoutMs() / 1000)} s, idle ${Math.round(idleMs() / 60_000)} min, jobs ${maxRunningJobs()}, Init Math ${initMathEnabled() ? 'on' : 'off'}.`
         const summary = kernel === undefined
-          ? `No kernel is running for this session (${context.cwd}). ${discovery}${bridge}`
-          : `Wolfram kernel pid ${kernel.pid ?? 'n/a'} in ${context.cwd}. ${discovery}${runtime}${bridge} Notebook documents go to ${join(context.cwd, PUBLISH_DIR, LATEST_NAME)}.`
+          ? `No kernel is running for this session (${context.cwd}). ${discovery}${bridge}${settings}`
+          : `Wolfram kernel pid ${kernel.pid ?? 'n/a'} in ${context.cwd}. ${discovery}${runtime}${bridge}${settings} Notebook documents go to ${join(context.cwd, PUBLISH_DIR, LATEST_NAME)}.`
         return { ok: true, summary, notebookPath: '' }
       }
       const requested = String(args?.path ?? '').trim()
@@ -949,7 +1088,7 @@ export function apply(ctx, config = {}) {
     job.startedAt = Date.now()
     const kernel = new WolframKernel({
       kernelPath: kernelInfo().path,
-      kernelArgs,
+      kernelArgs: kernelArgs(),
       cwd: job.cwd,
       tmpDir: join(job.tmpDir, 'jobs', job.id),
       timeoutMs: job.timeoutMs,
@@ -1016,7 +1155,7 @@ export function apply(ctx, config = {}) {
   }
 
   const pumpJobs = () => {
-    while (runningJobs < maxRunningJobs) {
+    while (runningJobs < maxRunningJobs()) {
       const next = [...jobs.values()].find((job) => job.status === 'queued')
       if (next === undefined) return
       startJob(next)
@@ -1101,7 +1240,7 @@ export function apply(ctx, config = {}) {
         prune()
         if (jobs.size >= MAX_JOBS) throw new Error(`Too many jobs (max ${MAX_JOBS}); wait for finished jobs to expire.`)
         const requested = Number(args?.timeoutMs)
-        const jobTimeout = Number.isFinite(requested) && requested > 0 ? requested : Math.max(timeoutMs, 30 * 60_000)
+        const jobTimeout = Number.isFinite(requested) && requested > 0 ? requested : Math.max(timeoutMs(), 30 * 60_000)
         const id = `j${++jobSeq}x${Date.now().toString(36)}`
         const pathArg = typeof args?.path === 'string' ? args.path.trim() : ''
         const titleArg = typeof args?.title === 'string' ? args.title.trim() : ''
@@ -1275,15 +1414,15 @@ export function apply(ctx, config = {}) {
   const evaluateMarkedIsolated = async (context, code, marker) => {
     const kernel = new WolframKernel({
       kernelPath: kernelInfo().path,
-      kernelArgs,
+      kernelArgs: kernelArgs(),
       cwd: context.cwd,
       tmpDir: join(context.tmpDir, 'verify', `run-${Date.now()}`),
-      timeoutMs,
+      timeoutMs: timeoutMs(),
     })
     try {
       const response = await kernel.evaluate(
         { id: `verify-${Date.now()}`, cells: [{ type: 'input', code }] },
-        { timeoutMs },
+        { timeoutMs: timeoutMs() },
       )
       const document = response.document
       if (document?.error) throw new Error(String(document.error))
@@ -1843,7 +1982,7 @@ export function apply(ctx, config = {}) {
       const parallel = Math.max(1, Math.min(items.length, Math.floor(Number(args?.maxParallel) || DEFAULT_BATCH_PARALLEL)))
       const perItemTimeout = Number.isFinite(Number(args?.timeoutMs)) && Number(args.timeoutMs) > 0
         ? Number(args.timeoutMs)
-        : timeoutMs
+        : timeoutMs()
       const results = new Array(items.length)
       const runId = `batch-${Date.now().toString(36)}`
       let cursor = 0
@@ -1854,7 +1993,7 @@ export function apply(ctx, config = {}) {
           const item = items[index]
           const kernel = new WolframKernel({
             kernelPath: kernelInfo().path,
-            kernelArgs,
+            kernelArgs: kernelArgs(),
             cwd: context.cwd,
             tmpDir: join(context.tmpDir, 'batch', `item-${index + 1}`),
             timeoutMs: perItemTimeout,
@@ -2411,7 +2550,7 @@ export function apply(ctx, config = {}) {
     const timer = setInterval(() => {
       const now = Date.now()
       for (const [key, kernel] of registry) {
-        if (now - kernel.lastUsed > idleMs && kernel.waiters.size === 0) {
+        if (now - kernel.lastUsed > idleMs() && kernel.waiters.size === 0) {
           registry.delete(key)
           kernel.dispose()
         }
