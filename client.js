@@ -490,6 +490,30 @@ window.__ModuleLoader__.load({
           : null)
     }
 
+    /**
+     * One identity for a notebook path. The picker can reach the same `.nb`
+     * through a workspace-relative directory and through the absolute directory
+     * the published document carries, so a file is deduplicated by its resolved
+     * path, never by the raw string a listing produced.
+     */
+    function pathKey(value, workspace) {
+      const raw = String(value ?? '').trim().replace(/\\/g, '/').replace(/\/{2,}/g, '/')
+      const absolute = raw !== '' && /^([A-Za-z]:|\/)/.test(raw)
+        ? raw
+        : raw === '' || workspace === ''
+          ? workspace
+          : `${workspace}/${raw}`
+      const parts = []
+      for (const part of absolute.split('/')) {
+        if (part === '' || part === '.') continue
+        if (part === '..') { parts.pop(); continue }
+        parts.push(part)
+      }
+      return parts.join('/').toLowerCase()
+    }
+
+    /** Test hook (test/paths.test.mjs): the picker's path identity is pure. */
+    if (typeof window !== 'undefined') window.__dshWolframPaths = { pathKey }
     function NotebookPanel(props) {
       const { sessionId, remote, t, commands } = props
       const tabInfo = typeof props.useTabInfo === 'function' ? props.useTabInfo() : undefined
@@ -584,6 +608,7 @@ window.__ModuleLoader__.load({
         setFilesLoading(true)
         setPickerError('')
         const controller = new AbortController()
+        const workspace = typeof doc?.workspace === 'string' ? doc.workspace : ''
         const directories = ['', NOTEBOOK_DIR]
         if (notebookPath !== '') {
           const normalized = notebookPath.replace(/\\/g, '/')
@@ -591,22 +616,27 @@ window.__ModuleLoader__.load({
           if (slash > 0) directories.push(normalized.slice(0, slash))
         }
         const collected = []
+        const listed = new Set()
         const seen = new Set()
-        for (const directory of [...new Set(directories)]) {
+        for (const directory of directories) {
+          const directoryKey = pathKey(directory, workspace)
+          if (listed.has(directoryKey)) continue
+          listed.add(directoryKey)
           try {
             const listing = unwrapRemote(await remote.list(session, directory, controller.signal))
             for (const entry of listing?.entries ?? []) {
               if (entry?.type !== 'file' || !/\.nb$/i.test(String(entry.name ?? ''))) continue
               const path = directory === '' ? String(entry.name) : `${directory}/${entry.name}`
-              if (seen.has(path)) continue
-              seen.add(path)
-              collected.push({ path, name: String(entry.name) })
+              const key = pathKey(path, workspace)
+              if (seen.has(key)) continue
+              seen.add(key)
+              collected.push({ path, name: String(entry.name), key })
             }
           } catch {
             /* a directory that does not exist is not an error here */
           }
         }
-        collected.sort((left, right) => left.path.localeCompare(right.path))
+        collected.sort((left, right) => left.key.localeCompare(right.key) || left.path.localeCompare(right.path))
         setFiles(collected)
         setFilesLoading(false)
       }

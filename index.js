@@ -611,6 +611,7 @@ export function apply(ctx, config = {}) {
     const record = {
       publishedAt: new Date().toISOString(),
       sessionId,
+      workspace: cwd,
       ...document,
       ...extra,
     }
