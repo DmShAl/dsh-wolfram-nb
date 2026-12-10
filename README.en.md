@@ -1,12 +1,9 @@
-﻿# Wolfram Notebook for DeepSeek Harness (`dsh-wolfram-nb`)
-
-> This build is documented primarily in Russian: [README.md](README.md). The Chinese text of the
-> upstream project is kept in [README.zh.md](README.zh.md) and may lag behind the code.
+# Wolfram Notebook for DeepSeek Harness (`dsh-wolfram-nb`)
 
 [![topic: dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-0b7285)](https://github.com/topics/dsh-plugin)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**English** · [Русский](README.md) · [简体中文](README.zh.md)
+**English** · [简体中文](README.md) · [Русский](README.ru.md)
 
 ![Wolfram Notebook for DeepSeek Harness](assets/social-preview.png)
 
@@ -23,7 +20,7 @@ the right side of the conversation.
 
 ## Install and distribution
 
-This fork is built and installed locally (version 1.16.18, bridge 1.3.5):
+This fork is built and installed locally (version 1.16.19, bridge 1.3.5):
 
 ```bat
 build-tgz.bat            :: build the tarball
@@ -32,7 +29,7 @@ build-tgz.bat install    :: build and install it into the desktop profile
 
 `build-tgz.bat install` removes the previous version first: pnpm otherwise keeps the files of an
 older build when the version number did not change. Restart DSH completely afterwards. Check with
-`wolfram_notebook action="status"` (`Plugin 1.16.18, bridge: 1.3.5`) or `node scripts/smoke.mjs`
+`wolfram_notebook action="status"` (`Plugin 1.16.19, bridge: 1.3.5`) or `node scripts/smoke.mjs`
 (14/14).
 
 **From a clone:** install the clone directory as a bundle with
@@ -69,7 +66,7 @@ The release flow for this fork (version bump, tests, build, tag, push) is docume
 | `/initmath` command | Prepare a calculation folder: copies `workspace\` (`AGENTS.md`, `tools\`), creates `tasks\` and `data\`, initializes a local git repository with Git LFS when available (first commit), then reports the environment (Mathematica, PDFConv, Python, MiKTeX, Git, Node); `--no-git` skips git; refuses the plugin repository |
 | `/mathsave` command | Stage and commit the session folder to its local git repository (`/mathsave "message"`) |
 | `/mathcheck` command | The same environment report without touching any files |
-| `Init Math` button | Chip left of the composer (next to Compact): runs `/initmath` for the session folder and shows the full report (copied files + environment) in a popover, no model message |
+| `Init Math` button | Chip left of the composer (next to Compact): runs `/initmath` for the session folder and shows the full report (copied files + environment) in a popover, no model message; the settings card can hide it |
 | Right-side notebook panel | Renders titles, body text, input cells, MathML formulas, PNG graphics and messages beside the conversation |
 | Persistent kernel | One long-lived `math.exe` per session; variables and definitions survive across calls |
 | `.nb` export (opt-in) | Pass `exportNotebook: true` to also write the evaluation as a real Mathematica notebook file under `wolfram-notebooks/`; by default the panel renders the document and nothing is written to disk |
@@ -194,6 +191,25 @@ Override the row's `config` in the profile's `cordis.patch.yml`:
 `wolfram_eval` also accepts a per-call `timeoutMs` (milliseconds) that overrides the configured
 default; timeout errors now include the kernel's last output lines.
 
+### Settings card
+
+The same fields are editable in the UI: **Settings → Wolfram notebook**. The card writes the
+profile's override layer and applies live, with no DSH restart:
+
+| Card field | How it applies |
+|---|---|
+| Kernel path, kernel arguments | Live kernels are dropped at once; the next call starts a kernel with the new values |
+| Evaluation timeout, idle shutdown, parallel jobs | The next call or the next job takes the new value |
+| "Show the Init Math chip" | The composer chip is hidden or restored immediately; the `/initmath` command keeps working either way |
+
+A field the card changed is marked **Overridden**, and **Reset** beside it removes the override and
+falls back to `cordis.patch.yml` or the default. The card projects `.volatile()` fields only.
+
+The form comes from the Host's settings service and the schema package is loaded from the Host's
+own installation. With a **linked checkout** (the repository symlinked into the profile) the Host
+may fail to resolve its own schema package; the page then explains that no form is served and the
+tools keep working. Installing the packed tarball avoids this.
+
 ### Kernel discovery order (works with non-default installs)
 
 `kernel-discovery.js` tries the following in order and stops at the first REPL-capable hit:
@@ -278,7 +294,7 @@ reload the plugin (in this repository that is done by toggling its enabled state
 
 Tests and checks:
 
-- `npm test` — 76 cases against the real kernel, about 140 s.
+- `npm test` — 88 cases against the real kernel, about 3–5 minutes.
 - `node scripts/smoke.mjs` — boots the plugin and calls every tool once (~10 s); use it to accept a
   build after installing. `--with-alpha` adds the Wolfram|Alpha call (needs a network).
 - `build-tgz.bat` validates that `package.json` is clean UTF-8 JSON before packing: PowerShell's
