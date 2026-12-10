@@ -1,5 +1,91 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Document language for prepared workspaces.** A new `docLanguage` setting (`zh` | `en` |
+  `ru`, default `zh`) sits at the end of the Settings card, after the Init Math switch. It is
+  read live, so it can be changed at any time and is remembered across restarts. `/initmath`
+  copies the matching `workspace/` documents and records the choice in the folder's
+  `.dsh-wolfram/settings.json`; `tools\new-task` reads that file, so every workspace keeps its
+  own language. Running Init Math on the folder again relocalizes documents that still match a
+  shipped template and leaves edited ones untouched (the result lists them).
+- **English and Russian workspace templates.** `AGENTS.md`, `NOTES.md`, `README.md`,
+  `tools/README.md`, `tools/task-template.md`, `tools/report-template.md` and
+  `tools/stable-params.md` now ship as `*.en.md` / `*.ru.md` next to the Chinese base copy;
+  `scaffold.js` selects one and copies it under the canonical name. `new-task` writes its
+  `code.wl` comments and headings in the same language.
+- **The language is visible to the session.** `wolfram_ready` reports `Documents: <language>`
+  (and returns `documentLanguage`), `wolfram_notebook action="status"` lists it with the other
+  live settings, and each localized `AGENTS.md` tells the agent to write `TASK.md`,
+  `report.md`, figure captions and `NOTES.md` in the recorded language.
+- `node scaffold.js <folder> --language zh|en|ru` and `tools\new-task --language ...` for use
+  outside DSH.
+
+### Fixed
+
+- **`new-task` set the report title only in the Russian template.** It replaced the literal
+  `# Название отчёта`, while the shipped template says `# 报告标题`; the first heading is now
+  replaced whatever language the template is in.
+
+### Changed
+
+- The workspace template keeps one copy per document and language: English and Russian live
+  beside the Chinese base file as `*.en.md` / `*.ru.md`, so the prepared folder receives exactly
+  one copy of each document.
+- Tests: `test/language.test.mjs` covers normalization, the recorded choice, the switched
+  language, edited-document preservation and a corrupt settings file; the suite is now 96 cases.
+
+## 1.16.19 — 2026-12-10
+
+### Added
+
+- **Settings page for the plugin.** The Host half declares a `Config` schema
+  (`@deepseek-ai/schemastery`, every field `.volatile()`) and the client half registers a
+  Settings page (`settings.section` plus a `settings.section.icon` glyph), so
+  **Settings -> Wolfram notebook** edits the kernel path, kernel arguments, evaluation
+  timeout, idle shutdown, parallel jobs and the Init Math chip.
+  Writes reach the running plugin: a kernel or arguments change drops live kernels, the
+  numbers apply to the next call or job, and the chip hides at once. Overridden fields
+  carry a marker with **Reset**.
+  The schema package is loaded from the Host's own installation instead of this package:
+  a linked checkout has no node_modules, and Node resolves the module graph by real path.
+  When nothing is found, the page says that no form is served and the tools run unchanged.
+- **A language switch on that page.** `uiLanguage` (`auto` | `zh` | `en` | `ru`) localises the
+  card and its Settings navigation row only; `auto` follows the DSH locale and keeps following
+  it while the page is open, so the rest of the GUI stays in the language chosen in the DSH
+  settings. The switch sits on the label row instead of dropping below it.
+- **`icon.png`:** the `icon.svg` artwork rasterized at 256x256 on a transparent
+  background, for registries that refuse SVG. It is listed in the package `files`, so the
+  tarball carries it; `icon.svg` keeps backing the `./icon` export.
+- **The published panel record names its `workspace`**, so the picker resolves a
+  workspace-relative directory and the absolute directory of the open notebook against
+  the same root.
+
+### Fixed
+
+- **The notebook picker no longer lists one `.nb` twice.** It scans three directories
+  (the workspace root, `wolfram-notebooks` and the directory of the current notebook) and
+  deduplicated the joined path as a raw string, so `wolfram-notebooks/demo.nb` and
+  `C:/Users/me/work/wolfram-notebooks/demo.nb` — or a backslash and a slash spelling —
+  both survived. Directories and files are now compared by a resolved, case-folded key.
+  The workspace root the Host publishes is a Windows path (`C:\Users\me\work`), so it is
+  slash-normalized too: before that, a relative entry folded into
+  `c:\users\me\work/wolfram-notebooks/demo.nb` and still differed from the absolute
+  `c:/users/me/work/wolfram-notebooks/demo.nb`, and the picker kept listing one file twice.
+  `test/paths.test.mjs` covers a backslash root.
+
+### Changed
+
+- **Chinese is the primary documentation language.** `README.md`, `INSTALL.md`,
+  `RELEASING.md` and the repository `AGENTS.md` are Chinese; the Russian texts live on as
+  `README.ru.md`, `INSTALL.ru.md`, `RELEASING.ru.md` and `AGENTS.ru.md`, while
+  `README.en.md` stays English with its switcher updated. `README.zh.md` (the archived
+  upstream translation) is retired: the new Chinese README is maintained against the
+  Russian one. The `workspace/` template docs are Chinese in place — one copy per file,
+  because `/initmath` copies that folder into every task folder.
+
 ## 1.16.18 — 2026-11-23
 
 ### Changed

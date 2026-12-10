@@ -8,7 +8,7 @@
 //
 // Also used by the `/initmath` DSH command, so the same code runs both from the
 // command line and from inside a session.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -17,6 +17,60 @@ import { resolveKernel } from './kernel-discovery.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const TEMPLATE_DIR = join(HERE, 'workspace')
+
+/**
+ * Languages in which the workspace documents ship. Chinese is the base copy
+ * (`AGENTS.md`); English and Russian live next to it as `AGENTS.en.md` and
+ * `AGENTS.ru.md` and are copied under the canonical name.
+ */
+export const DOCUMENT_LANGUAGES = ['zh', 'en', 'ru']
+export const DEFAULT_DOCUMENT_LANGUAGE = 'zh'
+/** Where a prepared workspace keeps its own choice, so the choice travels with the folder. */
+export const WORKSPACE_SETTINGS_PATH = '.dsh-wolfram/settings.json'
+/** Documents that have one copy per language (everything else is copied verbatim). */
+export const LOCALIZED_DOCUMENTS = [
+  'AGENTS.md',
+  'NOTES.md',
+  'README.md',
+  'tools/README.md',
+  'tools/stable-params.md',
+  'tools/task-template.md',
+  'tools/report-template.md',
+]
+
+/** English names for reports; the UI translates its own labels. */
+export const DOCUMENT_LANGUAGE_LABELS = { zh: 'Chinese', en: 'English', ru: 'Russian' }
+
+const LANGUAGE_CODES = new Set(DOCUMENT_LANGUAGES)
+
+/** A known document language, or `fallback` for anything else. */
+export function normalizeDocumentLanguage(value, fallback = DEFAULT_DOCUMENT_LANGUAGE) {
+  const id = typeof value === 'string' ? value.trim().toLowerCase().replace(/_/g, '-') : ''
+  if (LANGUAGE_CODES.has(id)) return id
+  if (id === 'zh-cn' || id === 'zh-hans' || id === 'zh-hant') return 'zh'
+  if (id === 'en-us' || id === 'en-gb') return 'en'
+  if (id === 'ru-ru') return 'ru'
+  return fallback
+}
+
+/** `tools/README.md` + `en` → `tools/README.en.md`; Chinese is the unsuffixed base. */
+function variantPath(relativePath, language) {
+  if (language === DEFAULT_DOCUMENT_LANGUAGE) return relativePath
+  const slash = relativePath.lastIndexOf('/')
+  const dot = relativePath.lastIndexOf('.')
+  const suffix = `.${language}`
+  if (dot <= slash) return `${relativePath}${suffix}`
+  return `${relativePath.slice(0, dot)}${suffix}${relativePath.slice(dot)}`
+}
+
+/** `AGENTS.en.md` is a language variant and must not be copied as a file of its own. */
+function isLanguageVariant(relativePath) {
+  return /\.(?:zh|en|ru)\.[^./]+$/.test(relativePath)
+}
+
+function fileOnDisk(root, relativePath) {
+  return join(root, ...relativePath.split('/'))
+}
 
 /** A directory is the plugin repository if it is this package, or if any parent
     carries this package's manifest — an installed copy lives in node_modules, so
@@ -40,14 +94,73 @@ function listFiles(dir, base = dir) {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name)
     if (statSync(full).isDirectory()) out.push(...listFiles(full, base))
-    else out.push(relative(base, full))
+    else out.push(relative(base, full).split(sep).join('/'))
   }
   return out
 }
 
+/** Read the workspace's own settings, or an empty object when there is none. */
+export function readWorkspaceSettings(dir) {
+  try {
+    const parsed = JSON.parse(readFileSync(join(dir, WORKSPACE_SETTINGS_PATH), 'utf8'))
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+/** The language recorded in a workspace, or null when the folder has no choice yet. */
+export function workspaceDocumentLanguage(dir) {
+  const settings = readWorkspaceSettings(dir)
+  return typeof settings.docLanguage === 'string'
+    ? normalizeDocumentLanguage(settings.docLanguage, null)
+    : null
+}
+
+/**
+ * Merge `patch` into `.dsh-wolfram/settings.json` inside `dir`.
+ * Unknown keys are preserved: the file belongs to the folder, and another tool
+ * may keep its own values there.
+ */
+export function writeWorkspaceSettings(dir, patch) {
+  const file = join(dir, WORKSPACE_SETTINGS_PATH)
+  const current = readWorkspaceSettings(dir)
+  const next = { version: 1, ...current, ...patch }
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`, 'utf8')
+  return file
+}
+
+/** Whether `destination` still is one of the shipped copies of `relativePath`. */
+function isShippedDocumentCopy(destination, templateDir, relativePath) {
+  let text
+  try {
+    text = readFileSync(destination, 'utf8').replace(/\r\n/g, '\n')
+  } catch {
+    return false
+  }
+  for (const language of DOCUMENT_LANGUAGES) {
+    const source = fileOnDisk(templateDir, variantPath(relativePath, language))
+    try {
+      if (readFileSync(source, 'utf8').replace(/\r\n/g, '\n') === text) return true
+    } catch {
+      /* a language variant may be absent; the next one still counts */
+    }
+  }
+  return false
+}
+
 /**
  * Copy the template into `target`. Existing files are kept unless `force`.
- * Returns { target, created, skipped } with paths relative to `target`.
+ *
+ * `options.language` picks the document language (`zh` | `en` | `ru`). Without
+ * it the language already recorded in the folder wins, then Chinese. When an
+ * explicit language differs from the recorded one, documents that are still
+ * shipped copies are rewritten in the new language; a document the user edited
+ * is kept and listed in `keptModified` instead of being clobbered.
+ *
+ * Returns { target, language, created, skipped, relocalized, keptModified,
+ * settingsPath } with paths relative to `target`.
  */
 export function initMathWorkspace(target, options = {}) {
   const force = options.force === true
@@ -64,19 +177,41 @@ export function initMathWorkspace(target, options = {}) {
   }
 
   mkdirSync(root, { recursive: true })
+  const recorded = workspaceDocumentLanguage(root)
+  const requested = options.language === undefined || options.language === null || options.language === ''
+    ? null
+    : normalizeDocumentLanguage(options.language, null)
+  const language = requested ?? recorded ?? DEFAULT_DOCUMENT_LANGUAGE
+  // An explicit request relocalizes the template documents when the folder has
+  // no recorded choice yet (an older workspace) or the choice differs. A plain
+  // re-run without `language` leaves them alone.
+  const switching = requested !== null && (recorded === null || recorded !== language)
   const created = []
   const skipped = []
+  const relocalized = []
+  const keptModified = []
 
   for (const rel of listFiles(templateDir)) {
+    if (isLanguageVariant(rel)) continue
     // npm drops `.gitignore` from packages, so the template ships `gitignore`.
-    const name = rel.split(sep).join('/') === 'gitignore' ? '.gitignore' : rel
-    const destination = join(root, name)
+    const name = rel === 'gitignore' ? '.gitignore' : rel
+    let source = fileOnDisk(templateDir, variantPath(rel, language))
+    if (!existsSync(source)) source = fileOnDisk(templateDir, rel)
+    if (!existsSync(source)) continue
+    const destination = fileOnDisk(root, name)
     if (existsSync(destination) && !force) {
+      const localized = LOCALIZED_DOCUMENTS.includes(rel)
+      if (switching && localized && isShippedDocumentCopy(destination, templateDir, rel)) {
+        copyFileSync(source, destination)
+        relocalized.push(name)
+        continue
+      }
+      if (switching && localized) keptModified.push(name)
       skipped.push(name)
       continue
     }
     mkdirSync(dirname(destination), { recursive: true })
-    copyFileSync(join(templateDir, rel), destination)
+    copyFileSync(source, destination)
     created.push(name)
   }
 
@@ -84,7 +219,8 @@ export function initMathWorkspace(target, options = {}) {
     mkdirSync(join(root, dir), { recursive: true })
   }
 
-  return { target: root, created, skipped }
+  const settingsPath = writeWorkspaceSettings(root, { docLanguage: language })
+  return { target: root, language, created, skipped, relocalized, keptModified, settingsPath }
 }
 
 function firstExisting(candidates) {
@@ -399,20 +535,52 @@ export { formatEnvironment }
 function main(argv) {
   const args = argv.slice(2)
   if (args.includes('--help') || args.includes('-h') || args.length === 0) {
-    console.log('usage: node scaffold.js <target-folder> [--force] [--no-git]')
+    console.log('usage: node scaffold.js <target-folder> [--force] [--no-git] [--language zh|en|ru]')
     console.log('copies the calculation workspace (AGENTS.md, NOTES.md, tools/) into <target-folder>')
     console.log('and initializes a local git repository unless --no-git is given')
+    console.log('--language picks the document language and records it in .dsh-wolfram/settings.json')
     return args.length === 0 ? 2 : 0
   }
   const force = args.includes('--force')
   const noGit = args.includes('--no-git')
-  const target = args.find((arg) => !arg.startsWith('--'))
+  const languageIndex = args.findIndex((arg) => arg === '--language' || arg.startsWith('--language='))
+  let language
+  if (languageIndex >= 0) {
+    const raw = args[languageIndex] === '--language'
+      ? args[languageIndex + 1]
+      : args[languageIndex].slice('--language='.length)
+    language = normalizeDocumentLanguage(raw, null)
+    if (language === null) {
+      console.error(`[init-math] unknown language "${raw ?? ''}"; use zh, en or ru`)
+      return 2
+    }
+  }
+  const target = (() => {
+    for (let index = 0; index < args.length; index += 1) {
+      const arg = args[index]
+      if (arg === '--force' || arg === '--no-git' || arg.startsWith('--language=')) continue
+      if (arg === '--language') {
+        index += 1
+        continue
+      }
+      if (arg.startsWith('-')) continue
+      return arg
+    }
+    return undefined
+  })()
   try {
-    const result = initMathWorkspace(target, { force })
+    const result = initMathWorkspace(target, { force, language })
     console.log(`[init-math] prepared ${result.target}`)
+    console.log(`  language: ${result.language} (${WORKSPACE_SETTINGS_PATH})`)
     console.log(`  created: ${result.created.length === 0 ? '(nothing)' : result.created.join(', ')}`)
     if (result.skipped.length > 0) {
       console.log(`  kept   : ${result.skipped.join(', ')} (use --force to replace)`)
+    }
+    if (result.relocalized.length > 0) {
+      console.log(`  switched: ${result.relocalized.join(', ')}`)
+    }
+    if (result.keptModified.length > 0) {
+      console.log(`  edited : ${result.keptModified.join(', ')} (kept as written)`)
     }
     if (!noGit) {
       const snapshot = initGitRepository(result.target)

@@ -1,6 +1,6 @@
 {
   "name": "dsh-wolfram-nb",
-  "version": "1.16.18",
+  "version": "1.16.19",
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs"
@@ -48,6 +48,7 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
+    "icon.png",
     "usage.wl"
   ],
   "dsh": {

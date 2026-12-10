@@ -15,6 +15,12 @@ window.__ModuleLoader__.load({
     const NOTEBOOK_DIR = 'wolfram-notebooks'
     const OPEN_COMMAND = '/wolfram-open'
     const INIT_COMMAND = '/initmath'
+    /** Profile entry id from `cordis.patch.yml`: the settings namespace. */
+    const SETTINGS_ENTRY = 'wolfram-notebook'
+    /** Bundle package name: the key the Plugins page uses for a bundle's own card. */
+    const BUNDLE_NAME = 'dsh-wolfram-nb'
+    /** Settings page id: one section in the Settings navigation. */
+    const SECTION_ID = BUNDLE_NAME
     const POLL_MS = 1500
 
     const en = {
@@ -58,6 +64,39 @@ window.__ModuleLoader__.load({
       'init.failed': 'Could not prepare the folder.',
       'init.noCommand': 'This build does not expose the /initmath command channel.',
       'init.close': 'Close',
+      'settings.nav': 'Wolfram notebook',
+      'settings.intro': 'These values live in the plugin’s own configuration and apply live: a change reaches the running kernel without restarting DSH.',
+      'settings.loading': 'Reading the configuration…',
+      'settings.readOnly': 'This connection cannot write plugin configuration.',
+      'settings.unavailable': 'This Host serves no configuration form for the plugin. A linked development checkout still needs the Host to resolve its own schema package; installing the packed tarball avoids that.',
+      'settings.kernel': 'Kernel path',
+      'settings.kernelHint': 'An empty field lets the plugin find math.exe itself.',
+      'settings.args': 'Kernel arguments',
+      'settings.argsHint': 'Space-separated, passed to math.exe. Example: -pacletreadonly',
+      'settings.timeout': 'Evaluation timeout, ms',
+      'settings.timeoutHint': 'A single wolfram_* call is stopped after this long.',
+      'settings.idle': 'Idle shutdown, ms',
+      'settings.idleHint': 'A kernel unused for this long is shut down; the next call starts a new one.',
+      'settings.jobs': 'Parallel jobs',
+      'settings.jobsHint': 'How many wolfram_job evaluations may run at the same time.',
+      'settings.initMath': 'Show the Init Math chip',
+      'settings.initMathHint': 'The chip in the composer prepares the folder for calculations. The /initmath command keeps working when the chip is hidden.',
+      'settings.docLanguage': 'Document language',
+      'settings.docLanguageHint': 'Default language of the documents /initmath and new-task create (AGENTS.md, NOTES.md, TASK.md, report.md). Each folder keeps its own choice in .dsh-wolfram/settings.json, and the setting is remembered here. Change it, then run Init Math on an existing folder to relocalize documents you have not edited.',
+      'settings.language': 'Language of this page',
+      'settings.languageHint': 'Only this page follows the choice; “Follow DSH” keeps the language picked in the DSH settings.',
+      'settings.languageAuto': 'Follow DSH',
+      'settings.languageZh': 'Chinese',
+      'settings.languageEn': 'English',
+      'settings.languageRu': 'Russian',
+      'settings.overridden': 'Overridden',
+      'settings.reset': 'Reset',
+      'settings.save': 'Save',
+      'settings.saving': 'Saving…',
+      'settings.saved': 'Saved',
+      'settings.failed': 'Could not save the configuration.',
+      'settings.conflict': 'The configuration changed elsewhere; reopen this page and try again.',
+      'settings.invalid': 'Every number must be a positive integer.',
     }
 
     // meta.cells carries three plural forms separated by "|" for languages that
@@ -103,6 +142,39 @@ window.__ModuleLoader__.load({
       'init.failed': 'Не удалось подготовить каталог.',
       'init.noCommand': 'В этой сборке нет канала команды /initmath.',
       'init.close': 'Закрыть',
+      'settings.nav': 'Ноутбук Wolfram',
+      'settings.intro': 'Эти значения хранятся в конфигурации плагина и применяются на ходу: изменение доходит до работающего ядра без перезапуска DSH.',
+      'settings.loading': 'Читаю конфигурацию…',
+      'settings.readOnly': 'Это подключение не может записывать конфигурацию плагина.',
+      'settings.unavailable': 'Этот Host не предоставляет форму конфигурации для плагина. При установке связанным каталогом Host всё равно должен находить свой пакет схемы; сборка из tgz этого не требует.',
+      'settings.kernel': 'Путь к ядру',
+      'settings.kernelHint': 'Пустое поле — плагин ищет math.exe сам.',
+      'settings.args': 'Аргументы ядра',
+      'settings.argsHint': 'Через пробел, передаются в math.exe. Например: -pacletreadonly',
+      'settings.timeout': 'Таймаут вычисления, мс',
+      'settings.timeoutHint': 'Один вызов wolfram_* прерывается по истечении этого времени.',
+      'settings.idle': 'Остановка простоя, мс',
+      'settings.idleHint': 'Ядро, не использованное столько времени, останавливается; следующий вызов запустит новое.',
+      'settings.jobs': 'Параллельных заданий',
+      'settings.jobsHint': 'Сколько вычислений wolfram_job может идти одновременно.',
+      'settings.initMath': 'Показывать кнопку Init Math',
+      'settings.initMathHint': 'Кнопка в строке ввода готовит каталог к расчётам. Команда /initmath работает и при скрытой кнопке.',
+      'settings.docLanguage': 'Язык документов',
+      'settings.docLanguageHint': 'Язык по умолчанию для документов, которые создают /initmath и new-task (AGENTS.md, NOTES.md, TASK.md, report.md). Каждый каталог хранит свой выбор в .dsh-wolfram/settings.json, а здесь запоминается последний выбор. Смените его и запустите Init Math для существующего каталога — неотредактированные документы перепишутся.',
+      'settings.language': 'Язык этой страницы',
+      'settings.languageHint': 'Выбор действует только на этой странице; «Как в DSH» — язык из настроек DSH.',
+      'settings.languageAuto': 'Как в DSH',
+      'settings.languageZh': 'Китайский',
+      'settings.languageEn': 'Английский',
+      'settings.languageRu': 'Русский',
+      'settings.overridden': 'Переопределено',
+      'settings.reset': 'Сбросить',
+      'settings.save': 'Сохранить',
+      'settings.saving': 'Сохраняю…',
+      'settings.saved': 'Сохранено',
+      'settings.failed': 'Не удалось сохранить конфигурацию.',
+      'settings.conflict': 'Конфигурацию изменили в другом месте; откройте страницу заново и повторите.',
+      'settings.invalid': 'Каждое число должно быть положительным целым.',
     }
 
     const zh = {
@@ -146,6 +218,136 @@ window.__ModuleLoader__.load({
       'init.failed': '无法准备目录。',
       'init.noCommand': '当前版本没有暴露 /initmath 命令通道。',
       'init.close': '关闭',
+      'settings.nav': 'Wolfram 笔记本',
+      'settings.intro': '这些值保存在插件配置里并即时生效：改动会直接到达正在运行的内核，无需重启 DSH。',
+      'settings.loading': '正在读取配置…',
+      'settings.readOnly': '当前连接无法写入插件配置。',
+      'settings.unavailable': '这个 Host 没有为该插件提供配置表单：以链接目录方式安装时，Host 仍需能解析到自带的 schema 包；改用构建好的 tgz 安装即可避免。',
+      'settings.kernel': '内核路径',
+      'settings.kernelHint': '留空则由插件自行查找 math.exe。',
+      'settings.args': '内核参数',
+      'settings.argsHint': '以空格分隔，传给 math.exe。例如：-pacletreadonly',
+      'settings.timeout': '单次求值超时（毫秒）',
+      'settings.timeoutHint': '单次 wolfram_* 调用超过这个时长会被中止。',
+      'settings.idle': '空闲停机（毫秒）',
+      'settings.idleHint': '超过这个时长未使用的内核会被关闭，下一次调用再启动新的。',
+      'settings.jobs': '并行任务数',
+      'settings.jobsHint': '同时可以运行多少个 wolfram_job 求值。',
+      'settings.initMath': '显示 Init Math 按钮',
+      'settings.initMathHint': '组合输入框里的按钮用于准备计算目录；隐藏按钮后 /initmath 命令仍然可用。',
+      'settings.docLanguage': '文档语言',
+      'settings.docLanguageHint': '新准备的计算目录里，/initmath 和 new-task 创建的文档（AGENTS.md、NOTES.md、TASK.md、report.md）使用的语言。每个目录把自己的选择保存在 .dsh-wolfram/settings.json，这里记住上次的选择。修改后对已有目录再运行一次 Init Math，未被编辑过的文档会换成新语言。',
+      'settings.language': '本页语言',
+      'settings.languageHint': '只影响这一页；选「跟随 DSH」则使用 DSH 设置里的语言。',
+      'settings.languageAuto': '跟随 DSH',
+      'settings.languageZh': '中文',
+      'settings.languageEn': '英文',
+      'settings.languageRu': '俄文',
+      'settings.overridden': '已覆盖',
+      'settings.reset': '重置',
+      'settings.save': '保存',
+      'settings.saving': '保存中…',
+      'settings.saved': '已保存',
+      'settings.failed': '无法保存配置。',
+      'settings.conflict': '配置已在别处改过，请重新打开这一页再试。',
+      'settings.invalid': '每个数值都必须是正整数。',
+    }
+
+    /**
+     * The Settings page carries its own language switch, so the three
+     * dictionaries above are also the source for a translate function that does
+     * not go through `ctx.locale`: the page can show English while the rest of
+     * the GUI stays in the DSH language. "auto" (the default) follows DSH.
+     */
+    const DICTS = { en, ru, zh }
+    const TRANSLATORS = new Map()
+
+    /** Translate for one shipped language; a key missing there falls back to English. */
+    function translatorOf(language) {
+      const cached = TRANSLATORS.get(language)
+      if (cached !== undefined) return cached
+      const dict = Object.prototype.hasOwnProperty.call(DICTS, language) ? DICTS[language] : en
+      const translate = (key, params) => {
+        const template = Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : (en[key] ?? key)
+        if (params === undefined || params === null) return template
+        return String(template).replace(/\{(\w+)\}/g, (match, name) => (
+          Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match
+        ))
+      }
+      TRANSLATORS.set(language, translate)
+      return translate
+    }
+
+    /** A shipped language id, or null for anything else — "auto" included. */
+    function shippedLanguage(value) {
+      const id = typeof value === 'string' ? value.trim().toLowerCase() : ''
+      return Object.prototype.hasOwnProperty.call(DICTS, id) ? id : null
+    }
+
+    /** An explicit page language wins; "auto" resolves the DSH locale, then English. */
+    function resolveLanguage(preference, system) {
+      const explicit = shippedLanguage(preference)
+      if (explicit !== null) return explicit
+      const active = String(system ?? '').toLowerCase()
+      return shippedLanguage(active) ?? shippedLanguage(active.split('-')[0]) ?? 'en'
+    }
+
+    // One notifier for the two inputs of the page language: the plugin setting
+    // and the DSH locale. The card subscribes, a change is visible immediately.
+    let languagePreference = 'auto'
+    let systemLanguage = 'en'
+    const languageListeners = new Set()
+
+    function pageLanguage() {
+      return resolveLanguage(languagePreference, systemLanguage)
+    }
+
+    /** Translate a Settings-page string in the page language. */
+    function pageT(key, params) {
+      return translatorOf(pageLanguage())(key, params)
+    }
+
+    function notifyLanguage() {
+      for (const listener of [...languageListeners]) {
+        try {
+          listener()
+        } catch (error) {
+          console.error('wolfram notebook: language listener failed', error)
+        }
+      }
+      if (typeof pageLanguageChanged === 'function') pageLanguageChanged()
+    }
+
+    function setLanguagePreference(next) {
+      const value = shippedLanguage(next) ?? 'auto'
+      if (value === languagePreference) return
+      languagePreference = value
+      notifyLanguage()
+    }
+
+    function setSystemLanguage(next) {
+      const value = String(next ?? 'en').toLowerCase()
+      if (value === systemLanguage) return
+      systemLanguage = value
+      notifyLanguage()
+    }
+
+    /**
+     * Set by `apply`: re-registers the dictionaries so locale-bound surfaces —
+     * the Settings navigation row, whose label is read on a locale revision —
+     * pick up the new page language without a reload.
+     */
+    let pageLanguageChanged = null
+
+    /** Re-render a component whenever the page language changes. */
+    function useLanguage() {
+      const [revision, setRevision] = React.useState(0)
+      React.useEffect(() => {
+        const listener = () => setRevision((value) => value + 1)
+        languageListeners.add(listener)
+        return () => { languageListeners.delete(listener) }
+      }, [])
+      return revision
     }
 
     const CSS = `
@@ -210,6 +412,23 @@ window.__ModuleLoader__.load({
     /** Resolves the host command channel; set by `apply` so the composer chip can use it. */
     let commandChannel = () => undefined
 
+    /**
+     * Subscribes to a Host configuration form. `null` stands for "this Host has
+     * no settings service", which every reader treats as "keep the default".
+     */
+    function useSnapshot(store) {
+      const read = React.useCallback(
+        () => (store === undefined || store === null ? null : store.getSnapshot()),
+        [store],
+      )
+      const [snapshot, setSnapshot] = React.useState(read)
+      React.useEffect(() => {
+        if (store === undefined || store === null || typeof store.subscribe !== 'function') return undefined
+        return store.subscribe(() => setSnapshot(store.getSnapshot()))
+      }, [store])
+      return snapshot
+    }
+
     const CHIP_CSS = `
 .dsw-wl-chipwrap{position:relative;display:inline-flex;align-items:center;gap:6px;min-width:0}
 .dsw-wl-chip{box-sizing:border-box;display:inline-flex;align-items:center;height:32px;padding:0 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:1;cursor:pointer;transition:background-color .12s cubic-bezier(.2,.8,.2,1),border-color .12s cubic-bezier(.2,.8,.2,1)}
@@ -257,6 +476,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = React.useState(false)
       const [, setRevision] = React.useState(0)
       const buttonRef = React.useRef(null)
+      const settings = useSnapshot(props.form)
       React.useEffect(() => {
         const listener = () => setRevision((value) => value + 1)
         reportListeners.add(listener)
@@ -271,6 +491,12 @@ window.__ModuleLoader__.load({
         document.addEventListener('keydown', onKey, true)
         return () => document.removeEventListener('keydown', onKey, true)
       }, [report === null])
+      // Settings decide whether the composer shows the chip at all; an absent or
+      // unreadable configuration keeps the previous behaviour (shown).
+      const enabled = settings === null || settings.status !== 'ready'
+        ? true
+        : settings.value?.initMath !== false
+      if (!enabled) return null
       const run = async () => {
         if (busy || initInFlight) return
         initInFlight = true
@@ -323,6 +549,274 @@ window.__ModuleLoader__.load({
           h('pre', { className: 'dsw-wl-popped' }, report.text),
         ),
       )
+    }
+
+    /** Document languages name themselves, so they read the same in every UI language. */
+    const DOC_LANGUAGE_OPTIONS = [
+      { value: 'zh', label: 'settings.languageZh' },
+      { value: 'en', label: 'settings.languageEn' },
+      { value: 'ru', label: 'settings.languageRu' },
+    ]
+
+    /** Fields the configuration card edits; `kind` decides the control and the saved value shape. */
+    const SETTINGS_FIELDS = [
+      { key: 'uiLanguage', kind: 'language', label: 'settings.language', hint: 'settings.languageHint' },
+      { key: 'kernel', kind: 'text', label: 'settings.kernel', hint: 'settings.kernelHint' },
+      { key: 'kernelArgs', kind: 'list', label: 'settings.args', hint: 'settings.argsHint' },
+      { key: 'timeoutMs', kind: 'number', label: 'settings.timeout', hint: 'settings.timeoutHint' },
+      { key: 'idleMs', kind: 'number', label: 'settings.idle', hint: 'settings.idleHint' },
+      { key: 'maxRunningJobs', kind: 'number', label: 'settings.jobs', hint: 'settings.jobsHint' },
+      { key: 'initMath', kind: 'switch', label: 'settings.initMath', hint: 'settings.initMathHint' },
+      { key: 'docLanguage', kind: 'choice', options: DOC_LANGUAGE_OPTIONS, label: 'settings.docLanguage', hint: 'settings.docLanguageHint' },
+    ]
+
+    /** The language row is the first field and drives the copy of everything below it. */
+    const LANGUAGE_FIELD = SETTINGS_FIELDS[0]
+    const LANGUAGE_OPTIONS = [
+      { value: 'auto', label: 'settings.languageAuto' },
+      { value: 'zh', label: 'settings.languageZh' },
+      { value: 'en', label: 'settings.languageEn' },
+      { value: 'ru', label: 'settings.languageRu' },
+    ]
+
+    const CARD_STYLE = {
+      page: { padding: '20px 24px', maxWidth: '760px' },
+      root: { display: 'flex', flexDirection: 'column', font: 'inherit', fontSize: '13px', lineHeight: 1.5 },
+      intro: { margin: '0 0 6px', color: 'var(--dsw-alias-label-tertiary)', fontSize: '12px', lineHeight: 1.5 },
+      row: { display: 'flex', flexDirection: 'column', gap: '4px', padding: '10px 0', borderTop: '0.5px solid var(--dsw-alias-border-l1)' },
+      head: { display: 'flex', alignItems: 'center', gap: '8px' },
+      label: { flex: 1, minWidth: 0, fontSize: '13px', fontWeight: 500 },
+      // A switch is drawn on the label row, right after its text, so it does not
+      // fall onto a line of its own below a full-width label.
+      labelInline: { flex: 1, minWidth: 0, fontSize: '13px', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '10px' },
+      switchSlot: { flex: 'none', display: 'inline-flex', alignItems: 'center', margin: 0 },
+      checkbox: { flex: 'none', width: '15px', height: '15px', margin: 0, accentColor: 'var(--dsw-alias-brand-primary)', cursor: 'pointer' },
+      badge: { flex: 'none', fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)', border: '0.5px solid var(--dsw-alias-border-l2)', borderRadius: '999px', padding: '0 6px' },
+      hint: { margin: 0, color: 'var(--dsw-alias-label-tertiary)', fontSize: '11.5px', lineHeight: 1.5 },
+      input: { boxSizing: 'border-box', width: '100%', border: '0.5px solid var(--dsw-alias-border-l2)', borderRadius: '7px', background: 'var(--dsw-alias-bg-base)', color: 'inherit', font: 'inherit', fontSize: '12.5px', lineHeight: 1.4, padding: '6px 8px' },
+      select: { boxSizing: 'border-box', width: '224px', maxWidth: '100%', border: '0.5px solid var(--dsw-alias-border-l2)', borderRadius: '7px', background: 'var(--dsw-alias-bg-base)', color: 'inherit', font: 'inherit', fontSize: '12.5px', lineHeight: 1.4, padding: '6px 8px' },
+      switchRow: { display: 'flex', alignItems: 'center', gap: '8px' },
+      footer: { display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '12px', borderTop: '0.5px solid var(--dsw-alias-border-l1)' },
+      save: { flex: 'none', appearance: 'none', border: 0, borderRadius: '8px', background: 'var(--dsw-alias-label-primary)', color: 'var(--dsw-alias-bg-layer-2)', font: 'inherit', fontSize: '12.5px', lineHeight: 1, padding: '8px 14px', cursor: 'pointer' },
+      ghost: { flex: 'none', appearance: 'none', border: '0.5px solid var(--dsw-alias-border-l2)', borderRadius: '999px', background: 'transparent', color: 'var(--dsw-alias-label-secondary)', font: 'inherit', fontSize: '11px', lineHeight: 1, padding: '4px 8px', cursor: 'pointer' },
+      note: { flex: 1, minWidth: 0, margin: 0, fontSize: '11.5px', color: 'var(--dsw-alias-label-tertiary)' },
+      failed: { flex: 1, minWidth: 0, margin: 0, fontSize: '11.5px', color: 'var(--dsw-alias-state-error-primary)' },
+    }
+
+    /** Settings navigation glyph: a notebook page with the integral sign. */
+    function SettingsGlyph(props) {
+      const size = Number.isFinite(props?.size) && props.size > 0 ? props.size : 16
+      return h('svg', {
+        viewBox: '0 0 24 24',
+        width: size,
+        height: size,
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.6,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': 'true',
+      },
+        h('rect', { x: 4, y: 3, width: 16, height: 18, rx: 2.5 }),
+        h('path', { d: 'M8 8h8M8 12h5' }),
+        h('path', { d: 'M16.5 13.5c-1.4 0-2 1.2-2 2.8v3c0 1.6-.6 2.8-2 2.8', stroke: '#f08c00' }))
+    }
+
+    /**
+     * The configuration card, shown twice: as its own page in Settings and on the
+     * bundle's page under Plugins. It stages edits and writes them in one
+     * `mutate`, so every field keeps its own revision guard; a write the Host
+     * refuses (the configuration changed elsewhere) is shown, not retried.
+     */
+    function SettingsCard({ form }) {
+      const snapshot = useSnapshot(form)
+      const [drafts, setDrafts] = React.useState({})
+      const [busy, setBusy] = React.useState(false)
+      const [notice, setNotice] = React.useState('')
+      const [failure, setFailure] = React.useState('')
+      // The page language is the card's own; a draft switch previews it at once,
+      // the saved value reaches the rest of the page on the next render.
+      useLanguage()
+      const value = snapshot?.value ?? {}
+      const overridden = snapshot?.user ?? {}
+      const writable = snapshot?.status === 'ready' && snapshot.writable === true
+      const current = (field) => {
+        const raw = value[field.key]
+        if (field.kind === 'list') return Array.isArray(raw) ? raw.join(' ') : ''
+        if (field.kind === 'switch') return raw !== false
+        if (field.kind === 'language') return shippedLanguage(raw) ?? 'auto'
+        if (field.kind === 'choice') {
+          return field.options.some((option) => option.value === raw) ? String(raw) : field.options[0].value
+        }
+        return raw === undefined || raw === null ? '' : String(raw)
+      }
+      const draftOf = (field) => (Object.prototype.hasOwnProperty.call(drafts, field.key) ? drafts[field.key] : current(field))
+      const setDraft = (field, next) => setDrafts((previous) => ({ ...previous, [field.key]: next }))
+      const t = translatorOf(resolveLanguage(draftOf(LANGUAGE_FIELD), systemLanguage))
+      const isOverridden = (field) => Object.prototype.hasOwnProperty.call(overridden, field.key)
+      const dirty = SETTINGS_FIELDS.filter((field) => draftOf(field) !== current(field))
+      const noticeText = snapshot === null
+        ? t('settings.unavailable')
+        : snapshot.status === 'loading'
+          ? t('settings.loading')
+          : snapshot.status === 'unavailable'
+            ? t('settings.unavailable')
+            : snapshot.status === 'ready' && snapshot.writable !== true
+              ? t('settings.readOnly')
+              : ''
+
+      const report = (text) => {
+        setFailure('')
+        setNotice(text)
+      }
+
+      const save = async () => {
+        if (!writable || busy || dirty.length === 0) return
+        const ops = []
+        for (const field of dirty) {
+          const draft = draftOf(field)
+          if (field.kind === 'number') {
+            const parsed = Number(draft)
+            if (!Number.isInteger(parsed) || parsed <= 0) {
+              setNotice('')
+              setFailure(t('settings.invalid'))
+              return
+            }
+            ops.push({ op: 'set', path: [field.key], value: parsed })
+          } else if (field.kind === 'list') {
+            ops.push({ op: 'set', path: [field.key], value: String(draft).split(/\s+/).filter(Boolean) })
+          } else if (field.kind === 'switch') {
+            ops.push({ op: 'set', path: [field.key], value: draft === true })
+          } else {
+            ops.push({ op: 'set', path: [field.key], value: String(draft).trim() })
+          }
+        }
+        setBusy(true)
+        setFailure('')
+        setNotice('')
+        try {
+          const accepted = await form.mutate(ops, snapshot?.revision)
+          if (accepted === false) throw new Error(t('settings.conflict'))
+          setDrafts({})
+          report(t('settings.saved'))
+        } catch (error) {
+          setFailure(String(error?.message ?? error) || t('settings.failed'))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      /** A language names itself; "auto" is described in the page language. */
+      const languageOptionText = (option) => (
+        option.value === 'auto' ? t(option.label) : translatorOf(option.value)(option.label)
+      )
+
+      const reset = async (field) => {
+        if (!writable || busy) return
+        setBusy(true)
+        setFailure('')
+        setNotice('')
+        try {
+          const accepted = await form.unset(field.key)
+          if (accepted === false) throw new Error(t('settings.conflict'))
+          setDrafts((previous) => {
+            const next = { ...previous }
+            delete next[field.key]
+            return next
+          })
+        } catch (error) {
+          setFailure(String(error?.message ?? error) || t('settings.failed'))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const rows = SETTINGS_FIELDS.map((field) => {
+        const draft = draftOf(field)
+        const disabled = !writable || busy
+        const id = `dsw-wl-setting-${field.key}`
+        const control = field.kind === 'switch'
+          ? h('input', {
+            id,
+            type: 'checkbox',
+            checked: draft === true,
+            disabled,
+            style: CARD_STYLE.checkbox,
+            onChange: (event) => setDraft(field, event.target.checked === true),
+          })
+          : field.kind === 'language'
+            ? h('select', {
+              id,
+              style: CARD_STYLE.select,
+              value: String(draft),
+              disabled,
+              onChange: (event) => setDraft(field, event.target.value),
+            }, LANGUAGE_OPTIONS.map((option) => h('option', {
+              key: option.value,
+              value: option.value,
+            }, languageOptionText(option))))
+            : field.kind === 'choice'
+              ? h('select', {
+                id,
+                style: CARD_STYLE.select,
+                value: String(draft),
+                disabled,
+                onChange: (event) => setDraft(field, event.target.value),
+              }, field.options.map((option) => h('option', {
+                key: option.value,
+                value: option.value,
+              }, languageOptionText(option))))
+              : h('input', {
+              id,
+              type: field.kind === 'number' ? 'number' : 'text',
+              min: field.kind === 'number' ? 1 : undefined,
+              step: field.kind === 'number' ? 1 : undefined,
+              spellCheck: false,
+              style: CARD_STYLE.input,
+              value: String(draft),
+              disabled,
+              onChange: (event) => setDraft(field, event.target.value),
+            })
+        // A checkbox sits next to its label; every other control takes the line
+        // below the label row, where a full-width input belongs.
+        const inline = field.kind === 'switch'
+        return h('div', { key: field.key, style: CARD_STYLE.row, 'data-setting': field.key },
+          h('div', { style: CARD_STYLE.head },
+            h('label', {
+              htmlFor: id,
+              style: inline ? CARD_STYLE.labelInline : CARD_STYLE.label,
+            }, t(field.label), inline ? h('span', { style: CARD_STYLE.switchSlot }, control) : null),
+            isOverridden(field) ? h('span', { style: CARD_STYLE.badge }, t('settings.overridden')) : null,
+            isOverridden(field)
+              ? h('button', {
+                type: 'button',
+                style: CARD_STYLE.ghost,
+                disabled,
+                onClick: () => { void reset(field) },
+              }, t('settings.reset'))
+              : null),
+          inline ? null : control,
+          h('p', { style: CARD_STYLE.hint }, t(field.hint)))
+      })
+
+      return h('div', { style: CARD_STYLE.root, 'data-plugin': BUNDLE_NAME },
+        h('p', { style: CARD_STYLE.intro }, t('settings.intro')),
+        noticeText === '' ? null : h('p', { style: CARD_STYLE.note, role: 'status' }, noticeText),
+        ...rows,
+        h('div', { style: CARD_STYLE.footer },
+          failure !== ''
+            ? h('p', { style: CARD_STYLE.failed, role: 'status' }, failure)
+            : notice !== ''
+              ? h('p', { style: CARD_STYLE.note, role: 'status' }, notice)
+              : h('span', { style: CARD_STYLE.note }),
+          h('button', {
+            type: 'button',
+            style: writable && !busy && dirty.length > 0
+              ? CARD_STYLE.save
+              : { ...CARD_STYLE.save, opacity: 0.4, cursor: 'default' },
+            disabled: !writable || busy || dirty.length === 0,
+            onClick: () => { void save() },
+          }, busy ? t('settings.saving') : t('settings.save'))))
     }
 
     function decodeText(bytes) {
@@ -490,6 +984,36 @@ window.__ModuleLoader__.load({
           : null)
     }
 
+    /**
+     * One identity for a notebook path. The picker can reach the same `.nb`
+     * through a workspace-relative directory and through the absolute directory
+     * the published document carries, so a file is deduplicated by its resolved
+     * path, never by the raw string a listing produced.
+     */
+    function pathKey(value, workspace) {
+      const slash = (text) => String(text ?? '').trim().replace(/\\/g, '/').replace(/\/{2,}/g, '/')
+      const raw = slash(value)
+      /* The published `workspace` is a Windows path (`C:\Users\me\work`), so it needs
+         the same slash normalization as the value: otherwise a relative entry keeps
+         backslashes (`c:\users\me\work/wolfram-notebooks/demo.nb`) and never folds
+         with the absolute one (`c:/users/me/work/wolfram-notebooks/demo.nb`). */
+      const root = slash(workspace)
+      const absolute = raw !== '' && /^([A-Za-z]:|\/)/.test(raw)
+        ? raw
+        : raw === '' || root === ''
+          ? root
+          : `${root}/${raw}`
+      const parts = []
+      for (const part of absolute.split('/')) {
+        if (part === '' || part === '.') continue
+        if (part === '..') { parts.pop(); continue }
+        parts.push(part)
+      }
+      return parts.join('/').toLowerCase()
+    }
+
+    /** Test hook (test/paths.test.mjs): the picker's path identity is pure. */
+    if (typeof window !== 'undefined') window.__dshWolframPaths = { pathKey }
     function NotebookPanel(props) {
       const { sessionId, remote, t, commands } = props
       const tabInfo = typeof props.useTabInfo === 'function' ? props.useTabInfo() : undefined
@@ -584,6 +1108,7 @@ window.__ModuleLoader__.load({
         setFilesLoading(true)
         setPickerError('')
         const controller = new AbortController()
+        const workspace = typeof doc?.workspace === 'string' ? doc.workspace : ''
         const directories = ['', NOTEBOOK_DIR]
         if (notebookPath !== '') {
           const normalized = notebookPath.replace(/\\/g, '/')
@@ -591,22 +1116,27 @@ window.__ModuleLoader__.load({
           if (slash > 0) directories.push(normalized.slice(0, slash))
         }
         const collected = []
+        const listed = new Set()
         const seen = new Set()
-        for (const directory of [...new Set(directories)]) {
+        for (const directory of directories) {
+          const directoryKey = pathKey(directory, workspace)
+          if (listed.has(directoryKey)) continue
+          listed.add(directoryKey)
           try {
             const listing = unwrapRemote(await remote.list(session, directory, controller.signal))
             for (const entry of listing?.entries ?? []) {
               if (entry?.type !== 'file' || !/\.nb$/i.test(String(entry.name ?? ''))) continue
               const path = directory === '' ? String(entry.name) : `${directory}/${entry.name}`
-              if (seen.has(path)) continue
-              seen.add(path)
-              collected.push({ path, name: String(entry.name) })
+              const key = pathKey(path, workspace)
+              if (seen.has(key)) continue
+              seen.add(key)
+              collected.push({ path, name: String(entry.name), key })
             }
           } catch {
             /* a directory that does not exist is not an error here */
           }
         }
-        collected.sort((left, right) => left.path.localeCompare(right.path))
+        collected.sort((left, right) => left.key.localeCompare(right.key) || left.path.localeCompare(right.path))
         setFiles(collected)
         setFilesLoading(false)
       }
@@ -801,7 +1331,31 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'remote', 'remote.workspaceFiles', 'remote.commands'],
       apply(ctx) {
         const t = ctx.locale.bind(NS)
-        ctx.effect(() => ctx.locale.register(NS, { en, ru, zh }), 'wolfram notebook: dictionaries')
+        /** Re-registering bumps the locale revision, which redraws locale-bound surfaces such as the Settings navigation row. */
+        let disposeDictionaries = null
+        const publishDictionaries = () => {
+          if (typeof disposeDictionaries === 'function') disposeDictionaries()
+          disposeDictionaries = ctx.locale.register(NS, { en, ru, zh }) ?? null
+        }
+        ctx.effect(() => {
+          publishDictionaries()
+          return () => {
+            if (typeof disposeDictionaries === 'function') disposeDictionaries()
+            disposeDictionaries = null
+            pageLanguageChanged = null
+          }
+        }, 'wolfram notebook: dictionaries')
+        pageLanguageChanged = publishDictionaries
+        // The page language follows the DSH locale in "auto" mode, and the DSH
+        // locale may change while the page is open.
+        const readSystemLanguage = () => {
+          const snapshot = typeof ctx.locale.getSnapshot === 'function' ? ctx.locale.getSnapshot() : null
+          setSystemLanguage(snapshot?.active)
+        }
+        readSystemLanguage()
+        if (typeof ctx.locale.subscribe === 'function') {
+          ctx.effect(() => ctx.locale.subscribe(readSystemLanguage), 'wolfram notebook: system language')
+        }
         ctx.effect(() => ctx.sidebarRightTabs.register({
           id: TAB_ID,
           kind: KIND,
@@ -838,13 +1392,47 @@ window.__ModuleLoader__.load({
           }
         }
         ctx.effect(installChipStyles, 'wolfram notebook: chip styles')
+        // The Host's settings service is optional: without it the chip keeps its
+        // default (shown) and no configuration card is served.
+        let settingsForm = null
+        if (typeof ctx.inject === 'function') {
+          ctx.inject(['configForms'], (scoped) => {
+            const form = scoped.configForms.get(SETTINGS_ENTRY)
+            settingsForm = form
+            // The page language is the plugin's own setting, so the site of the
+            // copy (the navigation row and the card) reads this form directly.
+            const readConfiguredLanguage = () => {
+              const snapshot = typeof form?.getSnapshot === 'function' ? form.getSnapshot() : null
+              setLanguagePreference(snapshot?.value?.uiLanguage)
+            }
+            readConfiguredLanguage()
+            if (typeof form?.subscribe === 'function') {
+              ctx.effect(() => form.subscribe(readConfiguredLanguage), 'wolfram notebook: configured language')
+            }
+            ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
+              name: 'settings.section',
+              id: SECTION_ID,
+              order: 70,
+              label: () => pageT('settings.nav'),
+              locale: NS,
+            }, () => h('div', { style: CARD_STYLE.page }, h(SettingsCard, { form })))), 'wolfram notebook: settings section')
+            ctx.effect(() => ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+              name: 'settings.section.icon',
+              id: SECTION_ID,
+              locale: NS,
+            }, SettingsGlyph)), 'wolfram notebook: settings section icon')
+          })
+        }
+        // The wrapper, not a slot `inject` face, carries the configuration form:
+        // the slot keeps passing sessionId and t exactly as it did before.
         ctx.effect(() => ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
           name: 'conversation.input.left',
           id: 'dsh-wolfram-nb-initmath',
           order: 46,
           label: () => t('init.chip'),
           locale: NS,
-        }, InitMathChip)), 'wolfram notebook: initmath chip')
+        }, (seat) => h(InitMathChip, { ...seat, t: typeof seat?.t === 'function' ? seat.t : t, form: settingsForm }))),
+          'wolfram notebook: initmath chip')
         ctx.effect(autoOpen(ctx), 'wolfram notebook: auto open')
       },
     }
