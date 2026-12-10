@@ -29,6 +29,11 @@
   deduplicated the joined path as a raw string, so `wolfram-notebooks/demo.nb` and
   `C:/Users/me/work/wolfram-notebooks/demo.nb` — or a backslash and a slash spelling —
   both survived. Directories and files are now compared by a resolved, case-folded key.
+  The workspace root the Host publishes is a Windows path (`C:\Users\me\work`), so it is
+  slash-normalized too: before that, a relative entry folded into
+  `c:\users\me\work/wolfram-notebooks/demo.nb` and still differed from the absolute
+  `c:/users/me/work/wolfram-notebooks/demo.nb`, and the picker kept listing one file twice.
+  `test/paths.test.mjs` covers a backslash root.
 
 ### Changed
 

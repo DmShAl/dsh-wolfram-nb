@@ -803,12 +803,18 @@ window.__ModuleLoader__.load({
      * path, never by the raw string a listing produced.
      */
     function pathKey(value, workspace) {
-      const raw = String(value ?? '').trim().replace(/\\/g, '/').replace(/\/{2,}/g, '/')
+      const slash = (text) => String(text ?? '').trim().replace(/\\/g, '/').replace(/\/{2,}/g, '/')
+      const raw = slash(value)
+      /* The published `workspace` is a Windows path (`C:\Users\me\work`), so it needs
+         the same slash normalization as the value: otherwise a relative entry keeps
+         backslashes (`c:\users\me\work/wolfram-notebooks/demo.nb`) and never folds
+         with the absolute one (`c:/users/me/work/wolfram-notebooks/demo.nb`). */
+      const root = slash(workspace)
       const absolute = raw !== '' && /^([A-Za-z]:|\/)/.test(raw)
         ? raw
-        : raw === '' || workspace === ''
-          ? workspace
-          : `${workspace}/${raw}`
+        : raw === '' || root === ''
+          ? root
+          : `${root}/${raw}`
       const parts = []
       for (const part of absolute.split('/')) {
         if (part === '' || part === '.') continue
